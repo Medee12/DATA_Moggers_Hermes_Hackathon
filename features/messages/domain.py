@@ -62,7 +62,7 @@ def format_local_moment(moment: datetime, team: Team) -> str:
 
 
 def send_fixture(status_map: dict[str, str], fixture_id: str, now: datetime,
-                 recipient_team: Team = HOME) -> dict[str, str]:
+                 recipient_team: Team = HOME, clocked_out: bool = False) -> dict[str, str]:
     """Apply quiet-delivery rules to a fixture and return an updated status map."""
     if fixture_id not in FIXTURES_BY_ID:
         raise ValueError(f"Unknown message fixture: {fixture_id}")
@@ -72,7 +72,7 @@ def send_fixture(status_map: dict[str, str], fixture_id: str, now: datetime,
         return updated
 
     fixture = FIXTURES_BY_ID[fixture_id]
-    if fixture["priority"] == "urgent" or is_on_shift(recipient_team, now):
+    if fixture["priority"] == "urgent" or (is_on_shift(recipient_team, now) and not clocked_out):
         updated[fixture_id] = "immediate"
     else:
         updated[fixture_id] = "queued"
@@ -103,11 +103,12 @@ def summarize_statuses(status_map: dict[str, str]) -> dict[str, object]:
 
 
 def evaluate_teams_send(sender_key: str, recipient_key: str, body: str,
-                        now: datetime, message_id: str) -> dict[str, object]:
-    """Filter an outgoing Teams message against the receiver's work schedule.
+                        now: datetime, message_id: str,
+                        recipient_clocked_out: bool = False) -> dict[str, object]:
+    """Filter an outgoing Teams message against the receiver's schedule or clock-out state.
 
-    If the receiver is on shift, deliver immediately. If off work, return a
-    confirmation prompt asking the sender whether the message is urgent.
+    If the receiver is on shift and has not clocked out, deliver immediately.
+    Otherwise, return a confirmation prompt asking the sender whether it is urgent.
     """
     if sender_key not in TEAMS_BY_KEY:
         raise ValueError(f"Unknown sender team: {sender_key}")
@@ -125,6 +126,14 @@ def evaluate_teams_send(sender_key: str, recipient_key: str, body: str,
     local_now = now.astimezone(recipient_zone)
     next_start = next_shift_start(recipient, now)
     next_window_label = format_local_moment(next_start, recipient)
+    on_shift_now = start <= now < end
+    available = on_shift_now and not recipient_clocked_out
+
+    off_work_reason = (
+        "clocked off work in-app"
+        if recipient_clocked_out and on_shift_now
+        else f"outside their {start:%H:%M}–{end:%H:%M} {local_now.tzname()} work schedule"
+    )
 
     base = {
         "id": message_id,
@@ -138,11 +147,12 @@ def evaluate_teams_send(sender_key: str, recipient_key: str, body: str,
         "sent_local_label": format_local_moment(now, recipient),
         "recipient_local_clock": f"{local_now:%H:%M} {local_now.tzname()}",
         "shift_label": f"{start:%H:%M}–{end:%H:%M} {local_now.tzname()}",
+        "off_work_reason": off_work_reason,
         "next_window_label": next_window_label,
         "next_window_iso": next_start.isoformat(),
     }
 
-    if start <= now < end:
+    if available:
         return {
             "action": "deliver_now",
             "message": {
