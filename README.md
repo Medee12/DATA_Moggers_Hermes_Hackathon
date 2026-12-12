@@ -1,6 +1,8 @@
 # Golden Hour
 
-A monochrome workday dashboard for the Hermes Hackathon. An engineer in Cluj can see when colleagues in Berlin and New York are available and how close they are to clock-out. The demo uses fictional schedules and stays on a fixed Wednesday so the judges see the same story at any time of day.
+Golden Hour is a local workday demo for the Hermes Hackathon. It helps fictional colleagues in Cluj, Berlin and New York find time to meet, notice after-hours work and manage messages across time zones. The interface uses black and white.
+
+The starting employees, schedules and calendar events are fictional demo data. The planner and messaging screens use local SQLite files to store changes during the demo. They run on each laptop and require no separate database installation.
 
 ## Run Golden Hour on your laptop in PyCharm
 
@@ -35,48 +37,46 @@ python3 -m venv .venv
 
 Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last command for your operating system.
 
-## Try the demo
+## Try the current app
 
-Choose **Continue as Ana** (Cluj-Napoca) for the walkthrough below. Luca (Berlin) and Sam (New York) see the same simulated instant in their local time. Use **Sign out** to switch. These one-click profiles are fictional and use Flask's signed session cookie. The message preview always uses Cluj as its example recipient.
+1. Choose **Continue as Ana**. Use **Reset demo** and confirm to start at 15:55 on Wednesday, 9 December 2026. Reset clears demo messages, shift activity and calendar changes while keeping the selected profile.
+2. Open **Team planner**. With the three default employees, a 30-minute slot starts at 16:00 in Cluj, 15:00 in Berlin and 09:00 in New York. Add Ana's focus block to move it to 16:30 in Cluj. The planner also has sample calendars, holidays and optional file uploads.
+3. Open **My shift** and click **Simulate 5 minutes in a work tab after shift**. The app advances to 17:05, displays a reminder and shows five simulated minutes. Click **Clock out** to record five minutes of overtime.
+4. Open **Messages** to send messages between fictional profiles. The screen offers an urgent option for a recipient who is off duty and holds standard messages for a morning digest. The connection between shift clock-in/out and the digest still needs an end-to-end check.
+5. Open **Handoff** to see a fictional case and next action. The daily report is still being developed.
 
-1. Open **Overview**. The first snapshot is **16:30 in Cluj**, **15:30 in Berlin** and **09:30 in New York**. All three teams work 09:00–17:00 locally. Their shared hour starts at 16:00 in Cluj.
-2. Select **Five minutes to clock-out** and click **Show**. The line moves to 16:55. Follow **View shift** to check the time remaining.
-3. Return to **Overview**, select **Twenty minutes after shift**, then **Show**. The shared window has closed. Open **Messages** to see a routine update held until the next workday. The **Handoff** tab contains a sample engineering case.
+**Reset demo** also restores the planner's sample calendars, so any calendar files or edits added to the demo will be removed. Work activity on the Shifts screen is simulated.
 
-The starter has working local clocks, a basic shift overlap and four read-only feature previews. The Messages preview uses one sample recipient and the Handoff page shows a sample case.
+## Team progress
 
-## What we plan to build
+| Person | Done in the current app | Still to do |
+| --- | --- | --- |
+| **1 · Mede** | Flask app, one-click demo profiles, navigation, shared demo clock and global reset. Integrated the shift and planner work. | Integrate the remaining report, check shared clock and reset after new changes, and rehearse the complete presentation with the team. |
+| **2 · Shifts** | Clock-in/out controls, a simulated five-minute activity example, one reminder and an overtime counter. | Verify clock-in/out together with messaging and the report during the full walkthrough. |
+| **3 · Planner** | Finds meeting slots across time zones, shifts, focus blocks and sample holidays. Includes editable local calendars and optional sample or file imports. | Verify the chosen demo scenario and reset with the team. |
+| **4 · Messages** | In-app messages between demo profiles, a hold for standard messages when the recipient is off duty, an urgent delivery option and a morning digest. | Verify clock-in/out, recipient switching and digest release in the complete demo. |
+| **5 · Handoff and report** | A sample handoff case and next action are displayed. | Finish the daily report and handoff interaction, connect its numbers to the demo and help rehearse the presentation. |
 
-Each person owns one demo flow. All five use fictional data on the same laptop.
-
-| Owner | Planned demo |
-| --- | --- |
-| 1 · Mede | Switch between a normal day, a focus block and a national holiday. Show each employee’s local schedule and which calendar applies. Connect the four feature pages to the same scenario. |
-| 2 · Shifts | Clock in and out. See active minutes in simulated work apps, message windows and browser tabs after shift end. A private reminder offers a chance to wrap up. |
-| 3 · Planner | Pick employees and find a golden hour that respects their shifts, time zones, national holidays and focus windows. See the slot in each person’s local time. |
-| 4 · Messages | Batch routine email and Microsoft Teams messages into the recipient’s start-of-workday inbox. Only top-priority items interrupt quiet time. |
-| 5 · Handoff and report | Review completed work, best working hours, productivity compared with the last three workdays and total overtime. Hand the next task to a colleague. |
-
-See the [team plan](docs/PROJECT_PLAN.md) for what each owner builds and how to demonstrate it.
+The team can change the plan as the prototype develops. The [project plan](docs/PROJECT_PLAN.md) and [agent prompts](docs/AGENT_PROMPTS.md) contain the earlier division of work. Check the table above and current code for the latest status.
 
 ## How the code works
 
-1. A browser opens a URL such as `/?scenario=closing`. `app.py` chooses the overview or forwards a feature URL to its Flask **Blueprint**, a small module that owns a set of routes.
-2. `core/demo.py` supplies the simulated instant. Python's `zoneinfo` converts it to the three local clocks. The common work window starts at the latest shift start and ends at the earliest shift end. A shift includes its start and excludes its end. These fixtures represent daytime shifts on one weekday.
-3. The route passes the result to a **Jinja** template. `templates/base.html` supplies the navigation and page frame. Each page fills in its own content. `static/app.css` controls the black-and-white appearance. The browser receives ordinary HTML and CSS.
-4. Each teammate can extend their own page inside `features/`. Flask already serves the local pages. A future database or external service can sit behind a feature's Python functions when the team decides it needs one.
+- `app.py` starts the Python Flask app, registers each feature page and manages demo profiles and reset.
+- `core/demo.py` contains the demo employees, shifts and simulated times. Python converts times between cities.
+- `features/` contains the Python logic and HTML templates for the planner, shifts, messages and handoff.
+- `templates/` provides the shared page layout. `static/app.css` controls the appearance. Flask renders the pages for the browser using HTML and CSS.
+- The planner and messaging features use separate local SQLite files. Reset restores their demo data.
 
-## Team kickoff
+## Working together
 
-- [Project breakdown, demo goals and Git workflow](docs/PROJECT_PLAN.md)
-- [Five owner briefs and ten copy-paste agent prompts](docs/AGENT_PROMPTS.md)
+Mede integrates work on the `Mede` branch. Teammates can branch from the latest shared version and coordinate their changes with Mede. Once reviewed and tested, the team can merge the result into `main`.
 
-Mede owns the integration branch `Mede`. The runnable starter is on `main`. Start new feature branches from `origin/main`. Each agent works on a separate branch in a separate directory. Feature pull requests target `Mede`.
+## Run the checks
 
-## Starter checks
+On Windows, run this in the PyCharm terminal:
 
-```powershell
+~~~powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
+~~~
 
-On macOS/Linux use `.venv/bin/python` in the same command. These checks cover the feature links, selected scenarios, exact shift-end behavior and the weeks when US and European daylight-saving dates differ.
+On macOS or Linux, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
