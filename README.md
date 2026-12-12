@@ -19,13 +19,14 @@ Open the repository in PyCharm and run the starter below. In your AI chat, paste
 
 > I am Person [number], Agent [A or B], working on Golden Hour. Read README.md, docs/PROJECT_PLAN.md and my block in docs/AGENT_PROMPTS.md. Implement my assignment in my assigned worktree. Follow the shared inputs, expected outputs and file boundaries. Run the checks and commit locally. Report the hash and exact steps my teammate can use to verify the result.
 
-| Person | Deliverable by rehearsal | Two agent assignments |
-| --- | --- | --- |
-| 1 · Mede | One demo clock, navigation, reset, local JSON status endpoint for the extension, and the integrated run | Shared clock and reset / overview, controls, and extension API |
-| 2 · Shifts | Work-tab activity (simulated + browser extension signal), Teams Web reminder banner, and clock-out | Shift rules / interactive shift page and Teams Web overlay |
-| 3 · Planner | A 30-minute meeting that moves around Ana's focus time | Slot calculation / interactive planner |
-| 4 · Messages | Two items wait for morning, one urgent alert arrives immediately (+ optional Teams Workflows Adaptive Card delivery) | Delivery rules and webhook sender / queue and morning inbox |
-| 5 · Report and rehearsal | A daily summary and a repeatable two-minute walkthrough (including the Teams Web tab) | Summary totals / report page and rehearsal |
+| Person | Deliverable by rehearsal | Agent A | Agent B |
+| --- | --- | --- | --- |
+| 1 · Mede | Demo clock, navigation, reset, `GET /api/status` JSON endpoint, and integrated run | Shared clock and reset | Overview, controls, and `GET /api/status` |
+| 2 · Shifts | Work-tab activity (simulated + `POST /api/activity`), reminder, and clock-out | Shift rules and `POST /api/activity` | Interactive shift page |
+| 3 · Planner | A 30-minute meeting that moves around Ana's focus time | Slot calculation | Interactive planner |
+| 4 · Messages | Two held items, one urgent alert, and Teams Workflows Adaptive Card delivery | Delivery rules and Teams webhook sender (`TEAMS_WEBHOOK_URL`) | Queue and morning inbox |
+| 5 · Report, Teams Extension & Rehearsal | Daily summary, Chrome/Edge Teams Web extension (`extension/`), Teams workflow URL, and 2-min walkthrough | Summary totals and report page | `extension/` (Teams Web overlay + service worker) and rehearsal |
+
 
 Build order, shared data and Git steps · Ten copy-paste assignments
 
