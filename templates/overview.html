@@ -20,10 +20,10 @@
 <div class="overview-grid">
   <section class="hero-card" aria-labelledby="golden-heading">
     <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
-    <div class="eyebrow">Team overlap</div>
+    <div class="eyebrow">Scheduled shift overlap</div>
     <h2 id="golden-heading">Golden hour</h2>
     <div class="big-time">{{ view.overlap_label }}</div>
-    <p>{{ g.team.city }} local time · All three teams share this hour.</p>
+    <p>{{ g.team.city }} local time · All three teams are scheduled to work. Check the planner for meetings and focus time.</p>
     <div class="card-foot"><span class="status-pill">{{ 'Open now' if view.in_overlap else 'Closed for today' }}</span>
       <a href="{{ url_for('planner.index', scenario=scenario) }}">Open team planner <span aria-hidden="true">→</span></a>
     </div>

@@ -4,18 +4,21 @@ import unittest
 
 from app import app
 from features.messages.store import MessageStore
+from features.planner.calendar_db import import_sample_calendar, list_calendars
 
 
 class SharedDemoTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.temp.name, "messages.sqlite3")
-        app.config.update(TESTING=True, MESSAGES_DB_PATH=self.db_path)
+        self.planner_path = os.path.join(self.temp.name, "planner.sqlite3")
+        app.config.update(TESTING=True, MESSAGES_DB_PATH=self.db_path, PLANNER_DB_PATH=self.planner_path)
         self.client = app.test_client()
         self.client.post("/login", data={"account": "cluj"})
 
     def tearDown(self):
         app.config.pop("MESSAGES_DB_PATH", None)
+        app.config.pop("PLANNER_DB_PATH", None)
         app.config["TESTING"] = False
         self.temp.cleanup()
 
@@ -47,9 +50,12 @@ class SharedDemoTests(unittest.TestCase):
             state["focus_enabled"] = True
             state["shift_clocked_out"] = True
         MessageStore(self.db_path).set_clocked_off("cluj", True)
+        import_sample_calendar("maya_london", db_path=self.planner_path)
+        self.assertEqual(len(list_calendars(self.planner_path)), 4)
         response = self.client.post("/demo/reset", follow_redirects=True)
         self.assertIn("15:55", response.get_data(as_text=True))
         self.assertFalse(MessageStore(self.db_path).is_clocked_off("cluj"))
+        self.assertEqual(len(list_calendars(self.planner_path)), 3)
         with self.client.session_transaction() as state:
             self.assertEqual(state["account"], "cluj")
             self.assertEqual(state["demo_phase"], "planning")

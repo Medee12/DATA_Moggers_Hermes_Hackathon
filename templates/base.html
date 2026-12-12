@@ -21,7 +21,7 @@
         {% endfor %}
       </nav>
       <form method="post" action="{{ url_for('reset_demo') }}">
-        <button type="submit" onclick="return confirm('Reset the demo? This clears all demo messages and activity.')">Reset demo</button>
+        <button type="submit" onclick="return confirm('Reset the demo? This clears demo messages, activity, and calendar changes.')">Reset demo</button>
       </form>
       <form class="account-menu" method="post" action="{{ url_for('logout', scenario=scenario) }}">
         <span>{{ g.first_name }} · {{ g.team.city }}</span>

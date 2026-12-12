@@ -8,6 +8,7 @@ from core.demo import SCENARIOS, TEAMS, get_snapshot, make_overview
 from features.handoff import bp as handoff
 from features.messages import bp as messages, _get_store
 from features.planner import bp as planner
+from features.planner.calendar_db import reset_db as reset_planner_calendars
 from features.shifts import bp as shifts
 
 app = Flask(__name__)
@@ -68,6 +69,7 @@ def login():
 
 @app.post("/demo/reset")
 def reset_demo():
+    reset_planner_calendars(app.config.get("PLANNER_DB_PATH"))
     _get_store().reset_messages()
     account = session.get("account")
     session.clear()
