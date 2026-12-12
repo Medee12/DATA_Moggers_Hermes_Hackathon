@@ -21,11 +21,17 @@ TEAMS = (
 )
 HOME = TEAMS[0]
 SCENARIOS = {
+    "planning": "Cluj · Before golden hour",
+    "after_five": "Cluj · Five minutes after shift",
+    "morning": "Cluj · Next workday",
     "overlap": "During golden hour",
     "closing": "Cluj · Five minutes to clock-out",
     "overtime": "Cluj · Twenty minutes after shift",
 }
 _SNAPSHOTS = {
+    "planning": datetime(2026, 12, 9, 13, 55, tzinfo=timezone.utc),
+    "after_five": datetime(2026, 12, 9, 15, 5, tzinfo=timezone.utc),
+    "morning": datetime(2026, 12, 10, 7, 0, tzinfo=timezone.utc),
     "overlap": datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc),
     "closing": datetime(2026, 12, 9, 14, 55, tzinfo=timezone.utc),
     "overtime": datetime(2026, 12, 9, 15, 20, tzinfo=timezone.utc),

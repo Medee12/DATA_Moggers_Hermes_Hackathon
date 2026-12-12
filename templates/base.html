@@ -20,6 +20,9 @@
           <a href="{{ url_for(endpoint, scenario=scenario) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </nav>
+      <form method="post" action="{{ url_for('reset_demo') }}">
+        <button type="submit" onclick="return confirm('Reset the demo? This clears all demo messages and activity.')">Reset demo</button>
+      </form>
       <form class="account-menu" method="post" action="{{ url_for('logout', scenario=scenario) }}">
         <span>{{ g.first_name }} · {{ g.team.city }}</span>
         <button type="submit">Sign out</button>

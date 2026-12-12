@@ -6,7 +6,7 @@ from flask import Flask, g, redirect, render_template, request, session, url_for
 
 from core.demo import SCENARIOS, TEAMS, get_snapshot, make_overview
 from features.handoff import bp as handoff
-from features.messages import bp as messages
+from features.messages import bp as messages, _get_store
 from features.planner import bp as planner
 from features.shifts import bp as shifts
 
@@ -30,7 +30,7 @@ DEMO_NAMES = {"cluj": "Ana", "berlin": "Luca", "new_york": "Sam"}
 
 
 def selected_scenario():
-    key = request.args.get("scenario", "overlap")
+    key = session.get("demo_phase", "overlap")
     return key if key in SCENARIOS else "overlap"
 
 
@@ -41,6 +41,9 @@ def shared_ui():
 
 @app.before_request
 def load_demo_account():
+    requested = request.args.get("scenario")
+    if requested is not None:
+        session["demo_phase"] = requested if requested in SCENARIOS else "overlap"
     key = session.get("account")
     g.team = next((team for team in TEAMS if team.key == key), None)
     g.first_name = DEMO_NAMES.get(key)
@@ -55,10 +58,22 @@ def login():
         if key not in DEMO_NAMES:
             return render_template("login.html", teams=TEAMS, names=DEMO_NAMES,
                                    error="Choose one of the three demo accounts."), 400
+        phase = selected_scenario()
         session.clear()
         session["account"] = key
+        session["demo_phase"] = phase
         return redirect(url_for("overview", scenario=selected_scenario()))
     return render_template("login.html", teams=TEAMS, names=DEMO_NAMES)
+
+
+@app.post("/demo/reset")
+def reset_demo():
+    _get_store().reset_messages()
+    account = session.get("account")
+    session.clear()
+    session["account"] = account
+    session["demo_phase"] = "planning"
+    return redirect(url_for("overview"))
 
 
 @app.post("/logout")
