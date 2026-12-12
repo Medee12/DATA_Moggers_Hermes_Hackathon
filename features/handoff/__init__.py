@@ -230,6 +230,7 @@ def index():
         factory_handoffs=transfers,
         factory_already_sent=already_sent,
         factory_recipients=[team for team in TEAMS if team.key != g.team.key],
+        factory_recipient_names=store.get_team_names(),
         factory_notice=notice_text,
     )
 

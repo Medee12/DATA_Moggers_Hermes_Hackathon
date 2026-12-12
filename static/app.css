@@ -312,3 +312,14 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
 .factory-transfer summary { cursor: pointer; font-weight: 600; }
 .factory-transfer h4 { margin-top: 14px; }
 .factory-transfer ul { padding-left: 24px; }
+.factory-prompt { padding: 20px; margin-bottom: 24px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); }
+.factory-prompt h3 { margin-block: 10px; }
+.factory-prompt button { margin-top: 16px; }
+.factory-dialog { width: min(580px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 26px; border: 2px solid var(--ink); border-radius: 16px; color: var(--ink); background: var(--card); }
+.factory-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.factory-dialog h2 { margin-block: 12px; font-size: 1.5rem; }
+.factory-dialog .factory-send-form { display: grid; margin-bottom: 0; }
+.factory-dialog select { width: 100%; min-width: 0; }
+.factory-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.factory-cancel { background: var(--card); color: var(--ink); }
+.factory-dialog button:disabled { opacity: .5; cursor: not-allowed; }

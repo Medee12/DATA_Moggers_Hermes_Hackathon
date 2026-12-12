@@ -8,7 +8,12 @@
   </div>
 
   {% if final_report and not factory_already_sent %}
-  <p class="overtime-warning" role="status"><strong>Your final report is ready.</strong> You can now send the day's completed tasks and Factory Test case to a company in another city.</p>
+  <div class="factory-prompt">
+    <p role="status"><strong>Your final report is ready.</strong></p>
+    <h3>Who should receive your work summary?</h3>
+    <p>Choose a colleague at the company taking over. They will receive your completed tasks and the Factory Test case with its next steps.</p>
+    <button type="button" id="factory-open-dialog" aria-haspopup="dialog" aria-controls="factory-send-dialog">Choose recipient and send summary</button>
+  </div>
   <h3>{{ factory_case.title }} · Fictional incident</h3>
   <div class="feature-metrics">
     <div><div class="eyebrow">Incident and cause</div><p>{{ factory_case.incident }} {{ factory_case.cause }}</p></div>
@@ -16,15 +21,27 @@
     <div><div class="eyebrow">Responsible people</div><p>{{ factory_case.responsibility }}</p></div>
   </div>
   <p class="meta-line">The handoff includes the completed tasks listed in your report above. Your overtime, work hours and personal history stay in your private report.</p>
-  <form class="factory-send-form" method="post" action="{{ url_for('handoff.send_factory', scenario=scenario) }}">
-    <input type="hidden" name="report_date" value="{{ report_date.isoformat() }}">
-    <label for="factory-recipient">Send the {{ report_date.isoformat() }} work report to</label>
-    <select name="recipient" id="factory-recipient" required>
-      <option value="" disabled selected>Choose a company by city</option>
-      {% for team in factory_recipients %}<option value="{{ team.key }}">{{ team.city }}</option>{% endfor %}
-    </select>
-    <button type="submit">Send work report and handoff</button>
-  </form>
+  <dialog class="factory-dialog" id="factory-send-dialog" aria-labelledby="factory-dialog-title" aria-describedby="factory-dialog-description">
+    <div class="eyebrow">Choose a recipient before sending</div>
+    <h2 id="factory-dialog-title">Who do you want to send this summary to?</h2>
+    <p id="factory-dialog-description">Your {{ report_date.isoformat() }} completed tasks and Factory Test handoff will go to the colleague you select below. Your overtime and personal history stay private.</p>
+    {% set countries = {'cluj': 'Romania', 'berlin': 'Germany', 'new_york': 'United States'} %}
+    <form class="factory-send-form" id="factory-send-form" method="post" action="{{ url_for('handoff.send_factory', scenario=scenario) }}">
+      <input type="hidden" name="report_date" value="{{ report_date.isoformat() }}">
+      <label for="factory-recipient">Recipient · city and country</label>
+      <select name="recipient" id="factory-recipient" required autofocus>
+        <option value="" disabled selected>Select who receives your summary</option>
+        {% for team in factory_recipients %}<option value="{{ team.key }}">{{ factory_recipient_names[team.key] }} · {{ team.city }}, {{ countries[team.key] }}</option>{% endfor %}
+      </select>
+      <p class="meta-line">If they are off duty, the summary waits until they clock in.</p>
+      <p id="factory-send-preview" role="status">Choose a recipient to continue.</p>
+      <div class="factory-dialog-actions">
+        <button type="button" id="factory-cancel-send" class="factory-cancel">Cancel</button>
+        <button type="submit" id="factory-confirm-send" disabled>Send summary</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="{{ url_for('static', filename='factory_handoff.js') }}" defer></script>
   <p class="meta-line">This is a standard in-app message. If the recipient is off duty, it waits until they clock in. You can leave after sending; you do not need to wait for acknowledgment.</p>
   {% elif factory_already_sent %}
   <p>Your handoff for {{ report_date.isoformat() }} has been sent. Its status is shown below.</p>
