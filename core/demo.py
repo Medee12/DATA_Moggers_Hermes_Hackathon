@@ -22,27 +22,30 @@ TEAMS = (
 HOME = TEAMS[0]
 SCENARIOS = {
     "real": "Real time",
-    "planning": "Cluj · Before golden hour",
-    "after_five": "Cluj · Five minutes after shift",
-    "morning": "Cluj · Next workday",
-    "overlap": "During golden hour",
-    "closing": "Cluj · Five minutes to clock-out",
-    "overtime": "Cluj · Twenty minutes after shift",
+    "planning": "65 minutes before my shift ends",
+    "after_five": "Five minutes after my shift",
+    "morning": "My next workday starts",
+    "overlap": "During the shared golden hour",
+    "closing": "Five minutes before my shift ends",
+    "overtime": "Twenty minutes after my shift",
 }
-_SNAPSHOTS = {
-    "planning": datetime(2026, 12, 9, 13, 55, tzinfo=timezone.utc),
-    "after_five": datetime(2026, 12, 9, 15, 5, tzinfo=timezone.utc),
-    "morning": datetime(2026, 12, 10, 7, 0, tzinfo=timezone.utc),
-    "overlap": datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc),
-    "closing": datetime(2026, 12, 9, 14, 55, tzinfo=timezone.utc),
-    "overtime": datetime(2026, 12, 9, 15, 20, tzinfo=timezone.utc),
-}
+# Demo dates are fixed. Shift-relative moments use the selected employee's
+# local schedule; the overlap example is one shared instant for all employees.
+_DEMO_DAY = datetime(2026, 12, 9).date()
+_SHARED_OVERLAP = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
 
 
-def get_snapshot(key):
+def get_snapshot(key, team=HOME):
     if key == "real":
         return datetime.now(timezone.utc)
-    return _SNAPSHOTS.get(key, _SNAPSHOTS["overlap"])
+    if key in (None, "overlap") or key not in SCENARIOS:
+        return _SHARED_OVERLAP
+    zone = ZoneInfo(team.zone)
+    shift_end = datetime.combine(_DEMO_DAY, time(team.end_hour), zone)
+    if key == "morning":
+        return datetime.combine(_DEMO_DAY + timedelta(days=1), time(team.start_hour), zone).astimezone(timezone.utc)
+    offsets = {"planning": -65, "closing": -5, "after_five": 5, "overtime": 20}
+    return (shift_end + timedelta(minutes=offsets[key])).astimezone(timezone.utc)
 
 
 def local_shift(team, moment):

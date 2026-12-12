@@ -88,7 +88,7 @@ def logout():
 
 @app.get("/")
 def overview():
-    now = get_snapshot(selected_scenario())
+    now = get_snapshot(selected_scenario(), g.team)
     live_time = datetime.now(timezone.utc).astimezone(ZoneInfo(g.team.zone))
     return render_template("overview.html", view=make_overview(now, g.team),
                            live_time=live_time.strftime("%H:%M:%S"))

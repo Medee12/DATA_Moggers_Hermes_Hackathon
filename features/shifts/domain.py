@@ -60,20 +60,9 @@ class WorkTabInterval:
     tab_title: str = "Work tab (Simulated)"
 
 
-def resolve_shift_moment(scenario: str | None, demo_phase: str | None = None) -> datetime:
-    """Return the active timezone-aware instant for Shifts.
-
-    Uses `demo_phase` when set (from the guided flow), otherwise falls back to
-    `core.demo.get_snapshot(scenario)`. Supports `planning`, `after_five`, and
-    `morning` even before `core/demo.py` defines them.
-    """
-    key = demo_phase or scenario or "overlap"
-    if key in GUIDED_SNAPSHOTS:
-        candidate = get_snapshot(key)
-        if candidate != get_snapshot("overlap"):
-            return candidate
-        return GUIDED_SNAPSHOTS[key]
-    return get_snapshot(key)
+def resolve_shift_moment(scenario: str | None, demo_phase: str | None = None, team: Team = HOME) -> datetime:
+    """Resolve the selected demo moment in the signed-in employee's time zone."""
+    return get_snapshot(demo_phase or scenario or "overlap", team)
 
 
 def build_after_shift_interval(

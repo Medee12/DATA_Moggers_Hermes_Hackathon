@@ -37,26 +37,38 @@ class SharedDemoTests(unittest.TestCase):
                 self.assertIn("<strong>" + clock + "</strong>", shift)
                 self.assertIn(label, shift)
 
-    def test_work_simulation_uses_selected_time_and_employee_timezone(self):
+    def test_shift_relative_scenarios_for_each_profile(self):
+        for account, city in (("cluj", "Cluj-Napoca"), ("berlin", "Berlin"), ("new_york", "New York")):
+            self.client.post("/logout")
+            self.client.post("/login", data={"account": account})
+            for scenario, clock in (
+                ("planning", "15:55"),
+                ("closing", "16:55"),
+                ("after_five", "17:05"),
+                ("overtime", "17:20"),
+                ("morning", "09:00"),
+            ):
+                with self.subTest(account=account, scenario=scenario):
+                    overview = self.client.get("/?scenario=" + scenario).get_data(as_text=True)
+                    self.assertIn(clock, overview)
+                    shift = self.client.get("/shifts?scenario=" + scenario).get_data(as_text=True)
+                    self.assertIn("<strong>" + clock + "</strong>", shift)
+                    state = self.client.get("/messages/api/state?scenario=" + scenario).get_json()
+                    person = next(p for p in state["team_statuses"] if p["key"] == account)
+                    self.assertTrue(person["clock"].startswith(clock), (city, scenario, person["clock"]))
+
+    def test_work_simulation_uses_lucas_local_shift(self):
         self.client.post("/logout")
         self.client.post("/login", data={"account": "berlin"})
         self.client.get("/?scenario=overtime")
         page = self.client.get("/shifts?scenario=overtime").get_data(as_text=True)
-        self.assertIn("<strong>16:20</strong>", page)
-        self.assertNotIn(">Simulate work until selected time</button>", page)
-        self.assertEqual(self.client.post("/shifts/simulate?scenario=overtime").status_code, 400)
-        with self.client.session_transaction() as state:
-            self.assertEqual(state["demo_phase"], "overtime")
-
-        self.client.post("/logout")
-        self.client.post("/login", data={"account": "cluj"})
-        self.client.get("/?scenario=overtime")
+        self.assertIn("<strong>17:20</strong>", page)
+        self.assertIn(">Simulate work until selected time</button>", page)
         page = self.client.post("/shifts/simulate?scenario=overtime", follow_redirects=True).get_data(as_text=True)
         self.assertIn("<strong>17:20</strong>", page)
         self.assertIn("<strong>20 min</strong>", page)
         self.assertIn("Private in-app reminder", page)
         self.assertIn("17:20", self.client.get("/").get_data(as_text=True))
-        self.assertEqual(self.client.get("/messages").status_code, 200)
         page = self.client.post("/shifts/clock-out?scenario=overtime", follow_redirects=True).get_data(as_text=True)
         self.assertIn("Overtime stays at 20 min", page)
 

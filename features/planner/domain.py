@@ -26,7 +26,7 @@ ANA_FOCUS_END = time(16, 30)
 GUIDED_START_LOCAL = time(15, 55)
 DEMO_GUIDED_START = datetime(2026, 12, 9, 13, 55, tzinfo=timezone.utc)
 
-_EXACT_SNAPSHOT_PHASES = frozenset({"closing", "overtime", "after_five", "morning", "real"})
+_EXACT_SNAPSHOT_PHASES = frozenset({"planning", "closing", "overtime", "after_five", "morning", "real"})
 
 
 @dataclass(frozen=True)
@@ -117,11 +117,9 @@ def ana_focus_block(moment: datetime) -> tuple[datetime, datetime]:
 def resolve_search_start(phase: str | None, snapshot: datetime) -> datetime:
     """Choose the earliest instant to search from for the active demo phase.
 
-    When running in the guided planning phase (or starter overlap default before
-    the shared 'planning' snapshot is merged), anchor the search at 15:55 Cluj
-    so the 16:00-16:30 slot is evaluated before Ana's focus block moves it.
-    Later-day phases ('closing', 'overtime', 'after_five') and 'morning' search
-    from the exact snapshot instant.
+    Shift-relative scenarios use the selected employee's exact snapshot.
+    The shared overlap example also includes the earlier 15:55 Cluj planning
+    point so the focus-block demonstration can show both possible slots.
     """
     aware = _ensure_aware(snapshot)
     if phase in _EXACT_SNAPSHOT_PHASES:

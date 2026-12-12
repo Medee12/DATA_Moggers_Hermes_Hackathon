@@ -31,13 +31,6 @@ from features.messages.store import MessageStore
 
 bp = Blueprint("messages", __name__, url_prefix="/messages", template_folder="templates")
 
-_PHASE_FALLBACKS = {
-    "planning": datetime(2026, 12, 9, 13, 55, tzinfo=timezone.utc),
-    "after_five": datetime(2026, 12, 9, 15, 5, tzinfo=timezone.utc),
-    "morning": datetime(2026, 12, 10, 7, 0, tzinfo=timezone.utc),
-}
-
-
 def _get_store() -> MessageStore:
     db_path = current_app.config.get("MESSAGES_DB_PATH") or os.environ.get("GOLDEN_HOUR_DB")
     return MessageStore(db_path)
@@ -45,11 +38,7 @@ def _get_store() -> MessageStore:
 
 def _resolve_now() -> datetime:
     phase = session.get("demo_phase") or request.args.get("scenario")
-    key = phase if phase else "overlap"
-    snap = get_snapshot(key)
-    if key in _PHASE_FALLBACKS and snap == get_snapshot("overlap"):
-        return _PHASE_FALLBACKS[key]
-    return snap
+    return get_snapshot(phase, g.team)
 
 
 def _scenario_arg() -> str | None:
