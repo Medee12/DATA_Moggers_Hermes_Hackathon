@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Shifts{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="date-line">Cluj-Napoca</div><h1>Your shift</h1>
+  <p class="intro">Compare this demo moment with the end of your scheduled workday.</p></div></header>
+<section class="feature-preview">
+  <h2>Wednesday shift</h2>
+  <div class="feature-metrics">
+    <div><div class="eyebrow">Scheduled start</div><strong>{{ start.strftime('%H:%M') }}</strong></div>
+    <div><div class="eyebrow">Scheduled end</div><strong>{{ end.strftime('%H:%M') }}</strong></div>
+    <div><div class="eyebrow">{{ 'Time to clock-out' if remaining >= 0 else 'Past scheduled end' }}</div><strong>{{ remaining | abs }} min</strong></div>
+  </div>
+  <p class="meta-line">Schedule preview. Person 2 will add clock actions and calculate overtime from recorded work.</p>
+</section>
+{% endblock %}

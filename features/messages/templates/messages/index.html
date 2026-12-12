@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="date-line">Recipient · Cluj-Napoca</div><h1>Quiet delivery</h1>
+  <p class="intro">The recipient's local shift determines when routine messages arrive.</p></div></header>
+<section class="feature-preview">
+  <h2>Delivery preview</h2>
+  <div class="feature-metrics">
+    <div><div class="eyebrow">Routine update</div><strong>{{ 'Deliver during shift' if working else 'Hold until Thu 09:00 EET' }}</strong><p>“The revised drawing is ready for review.”</p></div>
+    <div><div class="eyebrow">Explicitly urgent</div><strong>Deliver immediately</strong><p>“The current test needs a decision.”</p></div>
+  </div>
+  <p class="meta-line">These are simulated messages. Person 4 will add the composer and delivery queue.</p>
+</section>
+{% endblock %}

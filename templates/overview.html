@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <div class="date-line">{{ view.date }}</div>
+    <h1>Your workday</h1>
+    <p class="intro">Find time together across Cluj-Napoca, Berlin and New York.</p>
+  </div>
+  <form class="scenario-control" method="get">
+    <label for="scenario">Demo moment</label>
+    <select name="scenario" id="scenario">
+      {% for key, label in scenarios.items() %}
+        <option value="{{ key }}" {% if key == scenario %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Show</button>
+  </form>
+</header>
+
+<div class="overview-grid">
+  <section class="hero-card" aria-labelledby="golden-heading">
+    <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
+    <div class="eyebrow">Team overlap</div>
+    <h2 id="golden-heading">Golden hour</h2>
+    <div class="big-time">{{ view.overlap_label }}</div>
+    <p>Cluj-Napoca local time · All three teams share this hour.</p>
+    <div class="card-foot"><span class="status-pill">{{ 'Open now' if view.in_overlap else 'Closed for today' }}</span>
+      <a href="{{ url_for('planner.index', scenario=scenario) }}">View schedule <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+  <section class="shift-card" aria-labelledby="shift-heading">
+    <div class="eyebrow">Cluj-Napoca · {{ view.home_zone }}</div>
+    <h2 id="shift-heading">Your local time</h2>
+    <div class="big-time">{{ view.home_clock }}</div>
+    {% if view.minutes_to_end > 0 %}
+      <p>{{ view.minutes_to_end }} minutes until your scheduled clock-out at 17:00.</p>
+    {% else %}
+      <p>{{ -view.minutes_to_end }} minutes past your scheduled clock-out at 17:00.</p>
+    {% endif %}
+    <div class="card-foot"><span class="status-pill">{{ 'Within shift' if view.minutes_to_end > 0 else 'After shift' }}</span>
+      <a href="{{ url_for('shifts.index', scenario=scenario) }}">View shift <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+</div>
+
+<section class="timeline-card" aria-labelledby="hours-heading">
+  <div class="section-heading">
+    <div><div class="eyebrow">Team schedule</div><h2 id="hours-heading">Working hours</h2></div>
+    <div class="legend"><span><i class="legend-key work"></i> Shift</span> <span><i class="legend-key shared"></i> Golden hour</span></div>
+  </div>
+  <div class="time-axis" aria-hidden="true"><div></div><div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
+  {% for row in view.rows %}
+    <div class="timeline-row">
+      <div class="city"><span>{{ row.city }}</span><small>{{ row.clock }} {{ row.zone }} · {{ 'On shift' if row.on_shift else 'Off shift' }}</small></div>
+      <div class="track" role="img" aria-label="{{ row.city }} works {{ row.local_hours }} local time. Team overlap {{ view.overlap_label }} Cluj time.">
+        <span class="work-band" style="left:{{ row.left }}%;width:{{ row.width }}%"></span>
+        <span class="shared-band" style="left:{{ view.shared_left }}%;width:{{ view.shared_width }}%"></span>
+        <span class="now-marker" style="left:{{ view.now_left }}%"></span>
+      </div>
+    </div>
+  {% endfor %}
+  <p class="timeline-note">Timeline in Cluj-Napoca time. The vertical line marks {{ view.home_clock }}.</p>
+</section>
+{% endblock %}

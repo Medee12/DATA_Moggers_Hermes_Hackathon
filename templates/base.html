@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Overview{% endblock %} · Golden Hour</title>
+  <link rel="icon" href="{{ url_for('static', filename='sun.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="{{ url_for('overview', scenario=scenario) }}">
+        <img class="brand-mark" src="{{ url_for('static', filename='sun.svg') }}" alt="" width="32" height="32"> Golden Hour
+      </a>
+      <nav class="main-nav" aria-label="Workspace">
+        {% for label, endpoint in nav %}
+          <a href="{{ url_for(endpoint, scenario=scenario) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+  </header>
+  <main class="page" id="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">Golden Hour &nbsp;·&nbsp; Hermes Hackathon &nbsp;·&nbsp; Simulated workday</footer>
+</body>
+</html>

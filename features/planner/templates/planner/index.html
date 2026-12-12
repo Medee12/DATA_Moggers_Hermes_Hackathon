@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Golden hour{% endblock %}
+{% block content %}
+<header class="page-heading"><div><div class="date-line">Wednesday · All three teams</div><h1>Golden hour</h1>
+  <p class="intro">One shared window, shown on each team's clock.</p></div></header>
+<section class="feature-preview">
+  <h2>Shared working time</h2>
+  <div class="feature-metrics">
+    {% for city, start, end in slots %}
+    <div><div class="eyebrow">{{ city }}</div><strong>{{ start.strftime('%H:%M') }}–{{ end.strftime('%H:%M %Z') }}</strong></div>
+    {% else %}<p>No shared working window on this demo day.</p>{% endfor %}
+  </div>
+  <p class="meta-line">Schedule preview. Person 3 will add team selection and meeting duration.</p>
+</section>
+{% endblock %}
