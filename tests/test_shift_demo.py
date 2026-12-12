@@ -33,8 +33,10 @@ class ShiftDomainTests(unittest.TestCase):
         state = {}
         after_five = resolve_shift_moment("overlap", "after_five")
 
-        # Already clocked in initially; calling clock-in is an idempotent no-op.
-        self.assertFalse(apply_clock_in_to_state(state, HOME, after_five))
+        # A shift begins only when the user clocks in.
+        clock_in = resolve_shift_moment("planning")
+        self.assertTrue(apply_clock_in_to_state(state, HOME, clock_in))
+        self.assertFalse(apply_clock_in_to_state(state, HOME, clock_in))
 
         first = apply_activity_to_state(state, HOME, moment=after_five)
         self.assertTrue(first["reminder_triggered"])
@@ -88,6 +90,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_switch_profiles_and_release_held_message_on_clock_in(self):
+        self.client.post("/shifts/clock-in?scenario=planning")
         self.client.post("/shifts/simulate?scenario=after_five")
         self.client.post("/shifts/clock-out?scenario=after_five")
         self.client.post("/logout")
@@ -110,19 +113,36 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(len(store.list_messages(recipient_key="cluj", status="held")), 0)
         self.assertEqual(len(store.list_messages(recipient_key="cluj", status="digest")), 1)
 
+    def test_new_demo_requires_clock_in_before_work_or_clock_out(self):
+        page = self.client.get("/shifts?scenario=after_five")
+        self.assertIn(b"Not clocked in yet", page.data)
+        self.assertIn(b">Clock in</button>", page.data)
+        self.assertEqual(self.client.post("/shifts/simulate?scenario=after_five").status_code, 400)
+        self.assertEqual(self.client.post("/shifts/clock-out?scenario=after_five").status_code, 400)
+        state = self.client.get("/messages/api/state?scenario=after_five").get_json()
+        self.assertEqual(state["viewer"]["status_label"], "Scheduled off duty")
+        self.client.post("/shifts/clock-in?scenario=after_five")
+        state = self.client.get("/messages/api/state?scenario=after_five").get_json()
+        self.assertEqual(state["viewer"]["status_label"], "Clocked in")
+        # No work before the explicit clock-in should be counted.
+        self.assertEqual(self.client.post("/shifts/simulate?scenario=after_five").status_code, 400)
+        self.client.post("/shifts/clock-out?scenario=after_five")
+        with self.client.session_transaction() as state:
+            self.assertEqual(state[SESSION_OVERTIME_MINUTES], 0)
+
     def test_real_time_hides_simulation_but_keeps_clock_out(self):
         page = self.client.get("/shifts?scenario=real")
         self.assertNotIn(b">Simulate work until selected time</button>", page.data)
-        self.assertIn(b">Clock out</button>", page.data)
+        self.assertIn(b">Clock in</button>", page.data)
         self.assertEqual(self.client.post("/shifts/simulate?scenario=real").status_code, 400)
 
     def test_simulate_reminder_once_and_clock_out_flow(self):
         initial = self.client.get("/shifts")
         self.assertEqual(initial.status_code, 200)
-        self.assertIn(b"Clocked in", initial.data)
-        self.assertNotIn(b">Clock in</button>", initial.data)
+        self.assertIn(b"Not clocked in yet", initial.data)
+        self.assertIn(b">Clock in</button>", initial.data)
         self.assertNotIn(b">Simulate work until selected time</button>", initial.data)
-        self.assertIn(b">Clock out</button>", initial.data)
+        self.assertNotIn(b">Clock out</button>", initial.data)
         self.assertIn(b"0 min until you clock out", initial.data)
         self.assertIn(b"Work apps", initial.data)
         self.assertIn(b"Message windows", initial.data)
@@ -130,6 +150,8 @@ class ShiftRoutesTests(unittest.TestCase):
         # Verify integration with Mede's updated base.html walkthrough nav.
         self.assertIn(b"Next: Messages", initial.data)
 
+        # The user clocks in before simulating after-hours work.
+        self.client.post("/shifts/clock-in?scenario=planning")
         # POST then redirect shows the private reminder once.
         sim_resp = self.client.post("/shifts/simulate?scenario=after_five")
         self.assertEqual(sim_resp.status_code, 302)
@@ -186,7 +208,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(clock_in_resp.status_code, 200)
         self.assertIn(b"Clocked in since", clock_in_resp.data)
         self.assertNotIn(b">Clock in</button>", clock_in_resp.data)
-        self.assertIn(b">Simulate work until selected time</button>", clock_in_resp.data)
+        self.assertNotIn(b">Simulate work until selected time</button>", clock_in_resp.data)
         self.assertIn(b">Clock out</button>", clock_in_resp.data)
         self.assertIn(b"0 min until you clock out", clock_in_resp.data)
         self.assertFalse(store.is_clocked_off("cluj"))

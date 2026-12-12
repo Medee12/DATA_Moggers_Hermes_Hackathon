@@ -60,6 +60,7 @@ class SharedDemoTests(unittest.TestCase):
     def test_work_simulation_uses_lucas_local_shift(self):
         self.client.post("/logout")
         self.client.post("/login", data={"account": "berlin"})
+        self.client.post("/shifts/clock-in?scenario=planning")
         self.client.get("/?scenario=overtime")
         page = self.client.get("/shifts?scenario=overtime").get_data(as_text=True)
         self.assertIn("<strong>17:20</strong>", page)
@@ -73,6 +74,7 @@ class SharedDemoTests(unittest.TestCase):
         self.assertIn("Overtime stays at 20 min", page)
 
     def test_demo_moment_and_message_flow_follow_profile_switches(self):
+        self.client.post("/shifts/clock-in?scenario=planning")
         self.client.get("/?scenario=after_five&select_time=1")
         self.client.post("/shifts/simulate?scenario=after_five")
         self.client.post("/shifts/clock-out?scenario=after_five")
@@ -130,11 +132,13 @@ class SharedDemoTests(unittest.TestCase):
         page = self.client.get("/?scenario=planning").get_data(as_text=True)
         self.assertIn("Simulated workday", page)
         self.assertIn("15:55", page)
+        self.client.post("/shifts/clock-in?scenario=planning")
         response = self.client.post("/shifts/simulate?scenario=after_five", follow_redirects=True)
         self.assertIn("17:05", response.get_data(as_text=True))
 
     def test_simulation_advances_clock_and_preserves_overtime(self):
         self.client.get("/?scenario=planning")
+        self.client.post("/shifts/clock-in?scenario=planning")
         response = self.client.post("/shifts/simulate?scenario=after_five", follow_redirects=True)
         self.assertIn("17:05", response.get_data(as_text=True))
         self.assertIn("Private in-app reminder", response.get_data(as_text=True))

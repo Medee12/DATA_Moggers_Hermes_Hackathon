@@ -81,6 +81,12 @@ def _build_state(store: MessageStore, now: datetime, viewer_key: str) -> dict[st
         start, end = local_shift(team, now)
         local_dt = now.astimezone(start.tzinfo)
         clocked_off = _is_effective_clocked_off(store, team, now)
+        if store.is_clocked_off(team.key):
+            status_label = "Clocked out"
+        elif store.is_clocked_in_override(team.key):
+            status_label = "Clocked in"
+        else:
+            status_label = "Scheduled off duty" if clocked_off else "Scheduled on duty"
         next_start = next_shift_start(team, now)
         next_local = next_start.astimezone(start.tzinfo)
         next_window = format_local_moment(next_start, team)
@@ -92,6 +98,7 @@ def _build_state(store: MessageStore, now: datetime, viewer_key: str) -> dict[st
             "clock": f"{local_dt:%H:%M} {local_dt.tzname()}",
             "shift": f"{start:%H:%M}–{end:%H:%M}",
             "clocked_off": clocked_off,
+            "status_label": status_label,
             "on_shift": not clocked_off,
             "next_window": next_window,
             "next_window_short": next_window_short,

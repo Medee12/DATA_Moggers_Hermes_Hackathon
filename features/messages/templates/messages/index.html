@@ -236,7 +236,7 @@
             <strong>{{ person.name }}</strong> · <span class="meta-line">{{ person.city }}</span>
             <div class="meta-line" style="font-size:.82rem;margin-top:2px;">{{ person.clock }} · Shift {{ person.shift }}</div>
           </div>
-          <span class="tag">{{ 'Clocked Off' if person.clocked_off else 'Clocked In' }}</span>
+          <span class="tag">{{ person.status_label }}</span>
         </div>
         {% if person.clocked_off %}
           <div class="meta-line" style="font-size:.82rem;">Hold until {{ person.next_window_short if person.next_window_short is defined else person.next_window }} ({{ person.next_window }})</div>
@@ -281,7 +281,7 @@
           <select id="recipient" name="recipient">
             {% for person in state.team_statuses if person.key != viewer_key %}
               <option value="{{ person.key }}" {% if person.key == default_recipient %}selected{% endif %}>
-                {{ person.name }} · {{ person.city }} ({{ 'Clocked Off' if person.clocked_off else 'Clocked In' }})
+                {{ person.name }} · {{ person.city }} ({{ person.status_label }})
               </option>
             {% endfor %}
           </select>
@@ -332,7 +332,7 @@
       </div>
       <div class="msg-inbox-badges">
         <span class="{% if state.unread_count > 0 %}badge-unread{% else %}tag{% endif %}" id="unread-count-badge">{{ state.unread_count }} unread</span>
-        <span class="tag" id="viewer-status-tag">{{ 'Clocked Off' if state.viewer.clocked_off else 'Clocked In' }}</span>
+        <span class="tag" id="viewer-status-tag">{{ state.viewer.status_label }}</span>
       </div>
     </div>
 
@@ -495,7 +495,7 @@
     const selectedRecipient = recipientSelect.value;
     const colleagues = state.team_statuses.filter((p) => p.key !== state.viewer.key);
     recipientSelect.innerHTML = colleagues.map((p) => {
-      const statusText = p.clocked_off ? 'Clocked Off' : 'Clocked In';
+      const statusText = p.status_label;
       const selected = p.key === selectedRecipient ? 'selected' : '';
       return `<option value="${esc(p.key)}" ${selected}>${esc(p.name)} · ${esc(p.city)} (${statusText})</option>`;
     }).join('');
@@ -503,7 +503,7 @@
     // Update team availability cards (read-only status)
     rosterEl.innerHTML = state.team_statuses.map((p) => {
       const offClass = p.clocked_off ? 'msg-person-card--off' : '';
-      const statusPill = p.clocked_off ? 'Clocked Off' : 'Clocked In';
+      const statusPill = p.status_label;
       const subText = p.clocked_off
         ? `Hold until ${esc(p.next_window)}`
         : 'At work · incoming messages deliver immediately';
@@ -525,7 +525,7 @@
     const unreadCount = Number(state.unread_count || 0);
     unreadCountBadge.textContent = `${unreadCount} unread`;
     unreadCountBadge.className = unreadCount > 0 ? 'badge-unread' : 'tag';
-    viewerStatusTag.textContent = state.viewer.clocked_off ? 'Clocked Off' : 'Clocked In';
+    viewerStatusTag.textContent = state.viewer.status_label;
     clockedOffNote.hidden = !state.viewer.clocked_off;
     if (state.viewer.clocked_off) {
       clockedOffNote.textContent = `${state.viewer.name} is clocked off until ${state.viewer.next_window}. Standard messages stay hidden until clock-in.`;

@@ -7,7 +7,7 @@
     <h1>Your shift</h1>
     <p class="intro">Clock in and out, track active minutes in simulated work apps, message windows, and browser tabs after shift end, and review private wrap-up reminders.</p>
   </div>
-  <span class="status-pill">{{ 'Clocked out at ' ~ view.clock_out_label if view.clocked_out and view.clock_out_label else ('Clocked out' if view.clocked_out else 'Clocked in since ' ~ view.clock_in_label) }}</span>
+  <span class="status-pill">{{ 'Not clocked in yet' if view.not_started else ('Clocked out at ' ~ view.clock_out_label if view.clocked_out and view.clock_out_label else ('Clocked out' if view.clocked_out else ('Clocked in since ' ~ view.clock_in_label if view.clock_in_label else 'Clocked in'))) }}</span>
 </header>
 
 {% if view.reminder_now %}
@@ -76,12 +76,12 @@
   </div>
 
   <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px;">
-    {% if view.clocked_out %}
+    {% if view.clocked_out or view.not_started %}
     <form method="post" action="{{ url_for('shifts.clock_in', scenario=scenario) }}">
       <button type="submit">Clock in</button>
     </form>
     {% else %}
-      {% if scenario != "real" and view.active_minutes == 0 and view.now > end %}
+      {% if scenario != "real" and view.active_minutes == 0 and view.can_simulate %}
     <form method="post" action="{{ url_for('shifts.simulate', scenario=scenario) }}">
       <button type="submit">Simulate work until selected time</button>
     </form>
@@ -92,7 +92,9 @@
     {% endif %}
   </div>
 
-  {% if view.clocked_out %}
+  {% if view.not_started %}
+    <p class="meta-line" style="margin-top: 14px;">Clock in to start the demo shift.</p>
+  {% elif view.clocked_out %}
     <p class="meta-line" style="margin-top: 14px;">Clock-out recorded. Overtime stays at {{ view.recorded_overtime_minutes }} min and repeated clicks will not double-count. Click Clock in to start a fresh shift cycle.</p>
   {% elif view.reminder_fired and not view.reminder_now %}
     <p class="meta-line" style="margin-top: 14px;">Wrap-up reminder already delivered for this shift (not replayed on refresh).</p>

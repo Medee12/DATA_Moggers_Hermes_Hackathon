@@ -242,9 +242,7 @@ def apply_clock_in_to_state(
     If already clocked in, leaves the active shift untouched and returns False.
     If clocked out, starts a fresh active shift cycle and returns True.
     """
-    if not state.get(SESSION_CLOCKED_OUT):
-        state.setdefault(SESSION_CLOCK_IN_AT, local_shift(team, clock_in_at)[0].isoformat())
-        state.setdefault(SESSION_OVERTIME_MINUTES, 0)
+    if not state.get(SESSION_CLOCKED_OUT) and state.get(SESSION_CLOCK_IN_AT):
         return False
 
     state[SESSION_CLOCKED_OUT] = False
@@ -269,6 +267,10 @@ def apply_clock_out_to_state(
         return int(state.get(SESSION_OVERTIME_MINUTES, 0) or 0)
 
     _, shift_end = local_shift(team, clock_out_at)
+    clock_in_value = state.get(SESSION_CLOCK_IN_AT)
+    if clock_in_value:
+        clock_in_at = datetime.fromisoformat(clock_in_value)
+        shift_end = max(shift_end, clock_in_at)
     overtime = compute_overtime_minutes(
         shift_end=shift_end,
         clock_out_at=clock_out_at,
@@ -310,7 +312,7 @@ def build_shift_view(state: dict, team: Team, now: datetime, consume_reminder: b
     )
 
     clock_in_label = _format_local_hhmm(
-        state.get(SESSION_CLOCK_IN_AT), team.zone, fallback=start.strftime("%H:%M")
+        state.get(SESSION_CLOCK_IN_AT), team.zone
     )
     clock_out_label = (
         _format_local_hhmm(state.get(SESSION_CLOCK_OUT_AT), team.zone) if clocked_out else ""
@@ -330,6 +332,13 @@ def build_shift_view(state: dict, team: Team, now: datetime, consume_reminder: b
         tab_title=str(state.get(SESSION_ACTIVITY_TAB, "Work tab (Simulated)")),
     )
 
+    clock_in_value = state.get(SESSION_CLOCK_IN_AT)
+    if active_minutes and clock_in_value:
+        interval_start = max(end, datetime.fromisoformat(clock_in_value))
+        interval_label = f"{interval_start:%H:%M}–{interval_start + timedelta(minutes=active_minutes):%H:%M}"
+    else:
+        interval_label = f"{interval.start:%H:%M}–{interval.end:%H:%M}"
+
     return {
         "start": start,
         "end": end,
@@ -347,6 +356,6 @@ def build_shift_view(state: dict, team: Team, now: datetime, consume_reminder: b
         "reminder_message": reminder_message,
         "activity_source": str(state.get(SESSION_ACTIVITY_SOURCE, "simulated")),
         "activity_tab": str(state.get(SESSION_ACTIVITY_TAB, "Work tab (Simulated)")),
-        "interval_label": f"{interval.start:%H:%M}–{interval.end:%H:%M}",
+        "interval_label": interval_label,
         "demo_phase": state.get(SESSION_DEMO_PHASE),
     }
