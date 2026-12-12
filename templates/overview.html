@@ -4,7 +4,7 @@
   <div>
     <div class="date-line">{{ view.date }}</div>
     <h1>{{ g.first_name }}’s workday</h1>
-    <p class="intro">Find time together across Cluj-Napoca, Berlin and New York.</p>
+    <p class="intro">Start with the team planner to see when everyone is available.</p>
   </div>
   <form class="scenario-control" method="get">
     <label for="scenario">Demo moment</label>
@@ -13,7 +13,7 @@
         <option value="{{ key }}" {% if key == scenario %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <button type="submit">Show</button>
+    <button type="submit">Update time</button>
   </form>
 </header>
 
@@ -25,7 +25,7 @@
     <div class="big-time">{{ view.overlap_label }}</div>
     <p>{{ g.team.city }} local time · All three teams share this hour.</p>
     <div class="card-foot"><span class="status-pill">{{ 'Open now' if view.in_overlap else 'Closed for today' }}</span>
-      <a href="{{ url_for('planner.index', scenario=scenario) }}">View schedule <span aria-hidden="true">→</span></a>
+      <a href="{{ url_for('planner.index', scenario=scenario) }}">Open team planner <span aria-hidden="true">→</span></a>
     </div>
   </section>
   <section class="shift-card" aria-labelledby="shift-heading">

@@ -258,6 +258,7 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
 .clock-card, .feature-metrics > div { padding: 16px; }
 .feature-metrics > div { border: 1px solid var(--rule); border-radius: 9px; }
 .feature-preview p + p, .feature-preview .feature-action { margin-top: 12px; }
+.walkthrough-nav { margin-top: 20px; }
 .site-footer { padding-block: 16px 30px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .8rem; }
 
 /* Narrow view keeps city labels beside their bands and wraps the navigation. */
