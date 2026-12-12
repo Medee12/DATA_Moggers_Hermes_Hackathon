@@ -1,8 +1,10 @@
 from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
 
+from features.messages import _get_store
 from features.shifts.domain import (
     DEFAULT_INTERVAL_ID,
     SESSION_DEMO_PHASE,
+    SESSION_CLOCKED_OUT,
     SIMULATED_AFTER_SHIFT_MINUTES,
     apply_activity_to_state,
     apply_clock_in_to_state,
@@ -18,10 +20,21 @@ def _scenario_param() -> str:
     return request.args.get("scenario", "overlap")
 
 
+def _sync_messages_clock_state(team_key: str, *, clocked_off: bool, moment) -> None:
+    """Keep the shared Messages SQLite store aligned with Shifts clock-in/out."""
+    store = _get_store()
+    if clocked_off:
+        store.set_clocked_off(team_key, True, reference_moment=moment, clocked_in_override=False)
+        return
+    store.set_clocked_off(team_key, False, reference_moment=moment, clocked_in_override=True)
+    store.release_held_messages(recipient_key=team_key)
+
+
 @bp.get("", strict_slashes=False)
 def index():
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
+    session[SESSION_CLOCKED_OUT] = _get_store().is_clocked_off(g.team.key)
     view = build_shift_view(session, g.team, now, consume_reminder=True)
     session.modified = True
     return render_template(
@@ -56,7 +69,9 @@ def simulate():
 def clock_in():
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
-    apply_clock_in_to_state(session, g.team, now)
+    changed = apply_clock_in_to_state(session, g.team, now)
+    if changed or _get_store().is_clocked_off(g.team.key):
+        _sync_messages_clock_state(g.team.key, clocked_off=False, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))
 
@@ -66,5 +81,6 @@ def clock_out():
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
     apply_clock_out_to_state(session, g.team, now)
+    _sync_messages_clock_state(g.team.key, clocked_off=True, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))

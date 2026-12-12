@@ -1,8 +1,11 @@
+import os
+import tempfile
 import unittest
 from datetime import datetime, timezone
 
 from app import app
 from core.demo import HOME
+from features.messages.store import MessageStore
 from features.shifts.domain import (
     SESSION_ACTIVE_MINUTES,
     SESSION_CLOCKED_OUT,
@@ -73,13 +76,53 @@ class ShiftDomainTests(unittest.TestCase):
 
 class ShiftRoutesTests(unittest.TestCase):
     def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.temp.name, "messages.sqlite3")
+        app.config.update(TESTING=True, MESSAGES_DB_PATH=self.db_path)
         self.client = app.test_client()
         self.client.post("/login", data={"account": "cluj"})
+
+    def tearDown(self):
+        app.config.pop("MESSAGES_DB_PATH", None)
+        app.config["TESTING"] = False
+        self.temp.cleanup()
+
+    def test_switch_profiles_and_release_held_message_on_clock_in(self):
+        self.client.post("/shifts/simulate?scenario=planning")
+        self.client.post("/shifts/clock-out?scenario=after_five")
+        self.client.post("/logout")
+        self.client.post("/login", data={"account": "berlin"})
+        response = self.client.post(
+            "/messages/api/send?scenario=after_five",
+            json={"sender": "berlin", "recipient": "cluj", "body": "Review tomorrow", "decision": "standard"},
+        )
+        self.assertEqual(response.get_json()["action"], "held")
+        store = MessageStore(self.db_path)
+        self.assertEqual(len(store.list_messages(recipient_key="cluj", status="held")), 1)
+
+        self.client.post("/logout")
+        self.client.post("/login", data={"account": "cluj"})
+        page = self.client.get("/shifts?scenario=morning")
+        self.assertIn(b">Clock in</button>", page.data)
+        self.assertNotIn(b">Clock out</button>", page.data)
+        self.client.post("/shifts/clock-in?scenario=morning")
+        self.assertFalse(store.is_clocked_off("cluj"))
+        self.assertEqual(len(store.list_messages(recipient_key="cluj", status="held")), 0)
+        self.assertEqual(len(store.list_messages(recipient_key="cluj", status="digest")), 1)
+
+    def test_real_time_hides_simulation_but_keeps_clock_out(self):
+        page = self.client.get("/shifts?scenario=real")
+        self.assertNotIn(b">Simulate 5 minutes in a work tab after shift</button>", page.data)
+        self.assertIn(b">Clock out</button>", page.data)
+        self.assertEqual(self.client.post("/shifts/simulate?scenario=real").status_code, 400)
 
     def test_simulate_reminder_once_and_clock_out_flow(self):
         initial = self.client.get("/shifts")
         self.assertEqual(initial.status_code, 200)
         self.assertIn(b"Clocked in", initial.data)
+        self.assertNotIn(b">Clock in</button>", initial.data)
+        self.assertIn(b">Simulate 5 minutes in a work tab after shift</button>", initial.data)
+        self.assertIn(b">Clock out</button>", initial.data)
         self.assertIn(b"0 min until you clock out", initial.data)
         self.assertIn(b"Work apps", initial.data)
         self.assertIn(b"Message windows", initial.data)
@@ -93,6 +136,7 @@ class ShiftRoutesTests(unittest.TestCase):
         after_sim = self.client.get(sim_resp.headers["Location"])
         self.assertEqual(after_sim.status_code, 200)
         self.assertIn(b"Private in-app reminder", after_sim.data)
+        self.assertNotIn(b">Simulate 5 minutes in a work tab after shift</button>", after_sim.data)
         self.assertIn(b"<strong>5 min</strong>", after_sim.data)
 
         # Refreshing / revisiting does not replay the reminder.
@@ -101,11 +145,16 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertNotIn(b"Private in-app reminder", refreshed.data)
         self.assertIn(b"Wrap-up reminder already delivered", refreshed.data)
 
-        # Clock out records 5 overtime minutes in the session.
+        # Clock out records 5 overtime minutes in the session and syncs MessageStore.
         clock_resp = self.client.post("/shifts/clock-out", follow_redirects=True)
         self.assertEqual(clock_resp.status_code, 200)
         self.assertIn(b"Clocked out at 17:05", clock_resp.data)
+        self.assertIn(b">Clock in</button>", clock_resp.data)
+        self.assertNotIn(b">Simulate 5 minutes in a work tab after shift</button>", clock_resp.data)
+        self.assertNotIn(b">Clock out</button>", clock_resp.data)
         self.assertIn(b"Recorded at clock-out", clock_resp.data)
+        store = MessageStore(self.db_path)
+        self.assertTrue(store.is_clocked_off("cluj"))
 
         with self.client.session_transaction() as sess:
             self.assertEqual(sess[SESSION_DEMO_PHASE], "after_five")
@@ -123,11 +172,26 @@ class ShiftRoutesTests(unittest.TestCase):
             self.assertEqual(sess[SESSION_ACTIVE_MINUTES], 5)
             self.assertEqual(sess[SESSION_OVERTIME_MINUTES], 5)
 
-        # Clocking back in resets clock-out state and overtime back to 0.
+        # A message sent while clocked off is held, then released on clock-in.
+        luca_client = app.test_client()
+        luca_client.post("/login", data={"account": "berlin"})
+        luca_client.post(
+            "/messages/api/send?scenario=overlap",
+            json={"sender": "berlin", "recipient": "cluj", "body": "Hold until clock-in", "decision": "standard"},
+        )
+        self.assertEqual(len(store.list_messages(recipient_key="cluj", status="held")), 1)
+
+        # Clocking back in resets clock-out state, overtime, and syncs MessageStore.
         clock_in_resp = self.client.post("/shifts/clock-in", follow_redirects=True)
         self.assertEqual(clock_in_resp.status_code, 200)
         self.assertIn(b"Clocked in since", clock_in_resp.data)
+        self.assertNotIn(b">Clock in</button>", clock_in_resp.data)
+        self.assertIn(b">Simulate 5 minutes in a work tab after shift</button>", clock_in_resp.data)
+        self.assertIn(b">Clock out</button>", clock_in_resp.data)
         self.assertIn(b"0 min until you clock out", clock_in_resp.data)
+        self.assertFalse(store.is_clocked_off("cluj"))
+        self.assertEqual(len(store.list_messages(recipient_key="cluj", status="held")), 0)
+        self.assertEqual(len(store.list_messages(recipient_key="cluj", status="digest")), 1)
 
 
 if __name__ == "__main__":

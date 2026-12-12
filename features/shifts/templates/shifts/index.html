@@ -71,17 +71,20 @@
   </div>
 
   <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px;">
+    {% if view.clocked_out %}
     <form method="post" action="{{ url_for('shifts.clock_in', scenario=scenario) }}">
       <button type="submit">Clock in</button>
     </form>
-    {% if scenario != "real" %}
+    {% else %}
+      {% if scenario != "real" and view.active_minutes == 0 %}
     <form method="post" action="{{ url_for('shifts.simulate', scenario=scenario) }}">
       <button type="submit">Simulate 5 minutes in a work tab after shift</button>
     </form>
-    {% endif %}
+      {% endif %}
     <form method="post" action="{{ url_for('shifts.clock_out', scenario=scenario) }}">
       <button type="submit">Clock out</button>
     </form>
+    {% endif %}
   </div>
 
   {% if view.clocked_out %}
