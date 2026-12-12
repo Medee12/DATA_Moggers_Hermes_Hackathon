@@ -1,5 +1,6 @@
 from flask import Blueprint, g, redirect, render_template, request, session, url_for
 
+from features.messages import _get_store
 from features.shifts.domain import (
     DEFAULT_INTERVAL_ID,
     SESSION_DEMO_PHASE,
@@ -16,6 +17,16 @@ bp = Blueprint("shifts", __name__, url_prefix="/shifts", template_folder="templa
 
 def _scenario_param() -> str:
     return request.args.get("scenario", "overlap")
+
+
+def _sync_messages_clock_state(team_key: str, *, clocked_off: bool, moment) -> None:
+    """Keep the shared Messages SQLite store aligned with Shifts clock-in/out."""
+    store = _get_store()
+    if clocked_off:
+        store.set_clocked_off(team_key, True, reference_moment=moment, clocked_in_override=False)
+        return
+    store.set_clocked_off(team_key, False, reference_moment=moment, clocked_in_override=True)
+    store.release_held_messages(recipient_key=team_key)
 
 
 @bp.get("", strict_slashes=False)
@@ -54,7 +65,9 @@ def simulate():
 def clock_in():
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
-    apply_clock_in_to_state(session, g.team, now)
+    changed = apply_clock_in_to_state(session, g.team, now)
+    if changed or _get_store().is_clocked_off(g.team.key):
+        _sync_messages_clock_state(g.team.key, clocked_off=False, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))
 
@@ -64,5 +77,6 @@ def clock_out():
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
     apply_clock_out_to_state(session, g.team, now)
+    _sync_messages_clock_state(g.team.key, clocked_off=True, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))
