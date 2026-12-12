@@ -50,7 +50,7 @@ UPDATES = (
 
 # A separate fictional case, sent only after the user reviews a final report.
 FACTORY_CASE = {
-    "title": "Factory Test · Case 042",
+    "title": "Temperature sensor incident",
     "incident": "The temperature sensor sent intermittent readings.",
     "cause": "A cable check confirmed a loose connector.",
     "next_action": "Luca secures the connector, repeats the test and shares the result with the receiving company.",

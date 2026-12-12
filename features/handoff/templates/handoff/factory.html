@@ -2,7 +2,7 @@
   <div class="section-heading">
     <div>
       <div class="eyebrow">Send work context to the next company</div>
-      <h2 id="factory-heading">Factory Test handoff</h2>
+      <h2 id="factory-heading">Work handoff</h2>
     </div>
     <a href="{{ url_for('handoff.index', scenario=scenario, _anchor='factory-test') }}">Refresh handoff status</a>
   </div>
@@ -11,10 +11,10 @@
   <div class="factory-prompt">
     <p role="status"><strong>Your final report is ready.</strong></p>
     <h3>Who should receive your work summary?</h3>
-    <p>Choose a colleague at the company taking over. They will receive your completed tasks and the Factory Test case with its next steps.</p>
+    <p>Choose a colleague at the company taking over. They will receive your completed tasks and the technical incident with its next steps.</p>
     <button type="button" id="factory-open-dialog" aria-haspopup="dialog" aria-controls="factory-send-dialog">Choose recipient and send summary</button>
   </div>
-  <h3>{{ factory_case.title }} · Fictional incident</h3>
+  <h3>{{ factory_case.title }}</h3>
   <div class="feature-metrics">
     <div><div class="eyebrow">Incident and cause</div><p>{{ factory_case.incident }} {{ factory_case.cause }}</p></div>
     <div><div class="eyebrow">Next action</div><p>{{ factory_case.next_action }}</p></div>
@@ -24,7 +24,7 @@
   <dialog class="factory-dialog" id="factory-send-dialog" aria-labelledby="factory-dialog-title" aria-describedby="factory-dialog-description">
     <div class="eyebrow">Choose a recipient before sending</div>
     <h2 id="factory-dialog-title">Who do you want to send this summary to?</h2>
-    <p id="factory-dialog-description">Your {{ report_date.isoformat() }} completed tasks and Factory Test handoff will go to the colleague you select below. Your overtime and personal history stay private.</p>
+    <p id="factory-dialog-description">Your {{ report_date.isoformat() }} completed tasks and Work handoff will go to the colleague you select below. Your overtime and personal history stay private.</p>
     {% set countries = {'cluj': 'Romania', 'berlin': 'Germany', 'new_york': 'United States'} %}
     <form class="factory-send-form" id="factory-send-form" method="post" action="{{ url_for('handoff.send_factory', scenario=scenario) }}">
       <input type="hidden" name="report_date" value="{{ report_date.isoformat() }}">
@@ -62,8 +62,8 @@
     </div>
     <details>
       <summary>View the shared work report</summary>
-      <h4>Completed tasks · Fictional demo data</h4>
-      <ul>{% for task in item.report.tasks %}<li>{{ task }}</li>{% else %}<li>No example tasks recorded for this day.</li>{% endfor %}</ul>
+      <h4>Completed tasks</h4>
+      <ul>{% for task in item.report.tasks %}<li>{{ task }}</li>{% else %}<li>No completed tasks recorded for this day.</li>{% endfor %}</ul>
       <p><strong>Incident</strong> · {{ item.report.case.incident }}</p>
       <p><strong>Cause</strong> · {{ item.report.case.cause }}</p>
       <p><strong>Next action</strong> · {{ item.report.case.next_action }}</p>

@@ -78,6 +78,8 @@ def visible_factory_handoffs(store, now):
     for item in store.factory_handoffs(g.team.key):
         if datetime.fromisoformat(item["sent_at"]) > now:
             continue
+        if item["report"]["case"]["title"] == "Factory Test · Case 042":
+            item["report"]["case"]["title"] = FACTORY_CASE["title"]
         item["outgoing"] = item["sender_key"] == g.team.key
         if not item["outgoing"] and item["status"] == "held":
             continue
@@ -256,7 +258,7 @@ def send_factory():
     report = {"date": report_date.isoformat(), "tasks": tasks, "case": FACTORY_CASE}
     body = "\n".join([
         FACTORY_CASE["title"], f"Work report for {report_date.isoformat()}",
-        "Completed tasks: " + ("; ".join(tasks) if tasks else "No example tasks recorded for this day."),
+        "Completed tasks: " + ("; ".join(tasks) if tasks else "No completed tasks recorded for this day."),
         "Incident: " + FACTORY_CASE["incident"], "Cause: " + FACTORY_CASE["cause"],
         "Next action: " + FACTORY_CASE["next_action"], "Responsibility: " + FACTORY_CASE["responsibility"],
         "Open Handoff & report to acknowledge receipt.",

@@ -61,7 +61,7 @@ class HandoffIntegrationTests(unittest.TestCase):
         self.assertIn("3 consecutive calendar days", page)
         self.assertIn("1 h 10 min", page)
         self.assertIn("2026-12-07", page)
-        self.assertIn("fictional example", page)
+        self.assertIn("Overtime history", page)
         self.assertIn("-40%", page)
         self.assertIn("Routine messages held", page)
         self.assertIn("<strong>2</strong>", page)
@@ -110,7 +110,7 @@ class HandoffIntegrationTests(unittest.TestCase):
         # Before today's overtime is recorded, only two example days are consecutive.
         page = self.client.get("/handoff?scenario=planning").get_data(as_text=True)
         self.assertNotIn("Overtime warning", page)
-        self.assertIn("fictional example", page)
+        self.assertIn("Overtime history", page)
         self.assertIn("Not recorded", page)
 
         # A recorded zero day breaks the streak, even with earlier examples.

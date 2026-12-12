@@ -11,7 +11,7 @@
 
 <nav class="mode-controls" aria-label="Report sections">
   <a class="mode-option" href="#daily-report">Daily report</a>
-  <a class="mode-option" href="#factory-test">Factory Test handoff</a>
+  <a class="mode-option" href="#factory-test">Work handoff</a>
   <a class="mode-option" href="#team-updates">Team updates</a>
 </nav>
 {% if factory_notice %}<p class="overtime-warning" role="status">{{ factory_notice }}</p>{% endif %}
@@ -45,55 +45,55 @@
       <p class="meta-line">Sent to you while off duty, since the demo reset.</p>
     </div>
   </div>
-  <h3>Example completed work</h3>
+  <h3>Completed work</h3>
   {% if completed %}
   <ul>
     {% for task in completed %}<li>{{ task.fact }}</li>{% endfor %}
   </ul>
   {% else %}
-  <p>No example completed work for this date.</p>
+  <p>No completed work for this date.</p>
   {% endif %}
   <div class="feature-metrics">
     <div>
-      <div class="eyebrow">Example busiest completion hour</div>
+      <div class="eyebrow">Busiest completion hour</div>
       {% if best_hour %}<strong>{{ best_hour | join(', ') }}</strong>
-      <p class="meta-line">Most fictional task completions in a local hour.</p>
+      <p class="meta-line">The local hour with the most completed tasks.</p>
       {% else %}<strong>Not available</strong>{% endif %}
     </div>
     <div>
-      <div class="eyebrow">Example productivity comparison</div>
+      <div class="eyebrow">Task completion comparison</div>
       {% if comparison %}
       <strong>{{ comparison.count }} task{{ '' if comparison.count == 1 else 's' }}</strong>
       <p class="meta-line">Previous three workdays averaged {{ comparison.average }} tasks per day{% if comparison.percent is not none %} · {{ '%+d' | format(comparison.percent) }}%{% endif %}.</p>
       {% else %}<strong>Not available</strong>{% endif %}
     </div>
   </div>
-  <p class="meta-line">Completed work and historical task counts are fictional examples, not measured productivity. Message totals cover the current demo, and overtime is recorded when you clock out.</p>
+  <p class="meta-line">Message totals cover the current work session. Overtime is recorded when you clock out.</p>
 
   <h3>Overtime history</h3>
   {% if streak >= warning_threshold %}
-  <p class="overtime-warning" role="status"><strong>Overtime warning</strong> · {{ streak }} consecutive calendar days with recorded or example overtime. Consider stopping work and discussing the workload.</p>
+  <p class="overtime-warning" role="status"><strong>Overtime warning</strong> · {{ streak }} consecutive calendar days with overtime. Consider stopping work and discussing the workload.</p>
   {% endif %}
   {% if overtime_days %}
   <ul class="overtime-list">
     {% for day in overtime_days %}
-    <li><time datetime="{{ day.date }}">{{ day.date }}</time> · {{ day.minutes }} min{% if day.sample %} · fictional example{% else %} · recorded{% endif %}</li>
+    <li><time datetime="{{ day.date }}">{{ day.date }}</time> · {{ day.minutes }} min</li>
     {% endfor %}
   </ul>
   {% else %}
   <p>No overtime history recorded for this period.</p>
   {% endif %}
-  <p class="meta-line">The warning appears after {{ warning_threshold }} consecutive calendar days with more than zero overtime. Example days are labeled.</p>
+  <p class="meta-line">The warning appears after {{ warning_threshold }} consecutive calendar days with more than zero overtime.</p>
 
   <h3>Tasks and time worked</h3>
-  <p class="meta-line">Each row compares fictional completed-task counts with elapsed time between clock-in and clock-out. Bars use separate scales, with values shown beside them.</p>
+  <p class="meta-line">Each row compares completed tasks with time between clock-in and clock-out. Bars use separate scales, with values shown beside them.</p>
   {% if chart %}
   <div class="work-chart">
     {% for row in chart %}
     <div class="work-chart-row">
       <strong><time datetime="{{ row.date }}">{{ row.date }}</time></strong>
-      <div class="work-chart-metric"><span>Tasks</span><span class="chart-track"><span class="chart-fill" style="width: {{ row.task_width }}%"></span></span><strong>{% if row.tasks is not none %}{{ row.tasks }}{% if row.task_sample %} · example{% endif %}{% else %}Not available{% endif %}</strong></div>
-      <div class="work-chart-metric"><span>Time</span><span class="chart-track"><span class="chart-fill chart-fill-time" style="width: {{ row.time_width }}%"></span></span><strong>{% if row.minutes is not none %}{{ row.minutes // 60 }} h {{ row.minutes % 60 }} min{% if row.time_sample %} · example{% endif %}{% else %}Not recorded{% endif %}</strong></div>
+      <div class="work-chart-metric"><span>Tasks</span><span class="chart-track"><span class="chart-fill" style="width: {{ row.task_width }}%"></span></span><strong>{% if row.tasks is not none %}{{ row.tasks }}{% else %}Not available{% endif %}</strong></div>
+      <div class="work-chart-metric"><span>Time</span><span class="chart-track"><span class="chart-fill chart-fill-time" style="width: {{ row.time_width }}%"></span></span><strong>{% if row.minutes is not none %}{{ row.minutes // 60 }} h {{ row.minutes % 60 }} min{% else %}Not recorded{% endif %}</strong></div>
     </div>
     {% endfor %}
   </div>
@@ -109,7 +109,7 @@
     <div>
       <div class="eyebrow">Team updates · Last 24 hours · {{ g.team.city }} time</div>
       <h2 id="digest-heading">Reports sent to {{ g.team.city }}</h2>
-      <p class="meta-line">The demo city teams represent fictional companies.</p>
+      <p class="meta-line">Updates addressed to your company.</p>
     </div>
   </div>
   {% for item in digest %}
