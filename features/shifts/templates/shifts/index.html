@@ -1,15 +1,80 @@
 {% extends "base.html" %}
 {% block title %}Shifts{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="date-line">{{ g.team.city }}</div><h1>Your shift</h1>
-  <p class="intro">Compare this demo moment with the end of your scheduled workday.</p></div></header>
-<section class="feature-preview">
-  <h2>Wednesday shift</h2>
-  <div class="feature-metrics">
-    <div><div class="eyebrow">Scheduled start</div><strong>{{ start.strftime('%H:%M') }}</strong></div>
-    <div><div class="eyebrow">Scheduled end</div><strong>{{ end.strftime('%H:%M') }}</strong></div>
-    <div><div class="eyebrow">{{ 'Time to clock-out' if remaining >= 0 else 'Past scheduled end' }}</div><strong>{{ remaining | abs }} min</strong></div>
+<header class="page-heading">
+  <div>
+    <div class="date-line">{{ g.team.city }} · {{ view.now.strftime('%H:%M') }}</div>
+    <h1>Your shift</h1>
+    <p class="intro">Compare this demo moment with the end of your scheduled workday, track simulated work-tab activity, and clock out.</p>
   </div>
-  <p class="meta-line">Schedule preview. Person 2 will add clock actions and calculate overtime from recorded work.</p>
+  <span class="status-pill">{{ 'Clocked out at ' ~ view.clock_out_label if view.clocked_out and view.clock_out_label else ('Clocked out' if view.clocked_out else 'Clocked in') }}</span>
+</header>
+
+{% if view.reminder_now %}
+<section class="feature-preview" role="status" aria-live="polite" style="border-color: var(--ink); border-width: 2px;">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Private in-app reminder · Shown once</div>
+      <h2>Time to wrap up</h2>
+    </div>
+    <span class="status-pill">Simulated alert</span>
+  </div>
+  <p>{{ view.reminder_message }}</p>
+</section>
+{% endif %}
+
+<section class="feature-preview">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Wednesday, 9 December 2026</div>
+      <h2>Wednesday shift</h2>
+    </div>
+    <span class="tag">{{ 'Within shift' if view.remaining >= 0 else 'After scheduled end' }}</span>
+  </div>
+
+  <div class="feature-metrics">
+    <div>
+      <div class="eyebrow">Scheduled start</div>
+      <strong>{{ start.strftime('%H:%M') }}</strong>
+    </div>
+    <div>
+      <div class="eyebrow">Scheduled end</div>
+      <strong>{{ end.strftime('%H:%M') }}</strong>
+    </div>
+    <div>
+      <div class="eyebrow">{{ 'Time to clock-out' if remaining >= 0 else 'Past scheduled end' }}</div>
+      <strong>{{ remaining | abs }} min</strong>
+    </div>
+  </div>
+
+  <div class="feature-metrics">
+    <div>
+      <div class="eyebrow">Simulated work-tab activity</div>
+      <strong>{{ view.active_minutes }} min</strong>
+      <p class="meta-line">{{ view.activity_tab if view.active_minutes > 0 else 'No post-shift tab activity yet' }}{% if view.active_minutes > 0 %} · {{ view.interval_label }}{% endif %}</p>
+    </div>
+    <div>
+      <div class="eyebrow">Recorded overtime</div>
+      <strong>{{ view.recorded_overtime_minutes }} min</strong>
+      <p class="meta-line">{{ 'Recorded at clock-out' if view.clocked_out else '0 min until you clock out' }}</p>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px;">
+    <form method="post" action="{{ url_for('shifts.simulate', scenario=scenario) }}">
+      <button type="submit">Simulate 5 minutes in a work tab after shift</button>
+    </form>
+    <form method="post" action="{{ url_for('shifts.clock_out', scenario=scenario) }}">
+      <button type="submit">Clock out</button>
+    </form>
+  </div>
+
+  {% if view.clocked_out %}
+    <p class="meta-line" style="margin-top: 14px;">Clock-out recorded. Overtime stays at {{ view.recorded_overtime_minutes }} min and repeated clicks will not double-count.</p>
+  {% elif view.reminder_fired and not view.reminder_now %}
+    <p class="meta-line" style="margin-top: 14px;">Wrap-up reminder already delivered for this shift (not replayed on refresh).</p>
+  {% else %}
+    <p class="meta-line" style="margin-top: 14px;">Simulate five minutes in a work tab after 17:00 to trigger one private reminder, then clock out to record overtime.</p>
+  {% endif %}
 </section>
 {% endblock %}
