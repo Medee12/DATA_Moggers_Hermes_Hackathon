@@ -281,9 +281,8 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
   .scenario-control { width: 100%; }
 }
 
-/* Keep the live clocks distinct from the simulated workday below. */
-.live-times { margin-block: 16px 28px; }
-#toggle-live-time { margin-bottom: 16px; }
-.live-times h2, .demo-label h2 { font-size: 1.25rem; }
-.live-clock { display: block; margin-top: 6px; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+/* Keep the real and simulated clocks together. */
+.time-pair { display: flex; flex-wrap: wrap; gap: 8px 32px; width: 100%; }
+.live-clock { font-variant-numeric: tabular-nums; }
 .demo-label { margin-bottom: 14px; }
+.demo-label h2 { font-size: 1.25rem; }

@@ -17,15 +17,6 @@
   </form>
 </header>
 
-<button type="button" id="toggle-live-time" aria-controls="live-time" aria-expanded="true" hidden>
-  Hide real time
-</button>
-<section class="live-times" id="live-time" aria-labelledby="live-heading">
-  <h2 id="live-heading">Your current local time</h2>
-  <p class="meta-line">{{ g.team.city }} · Updates using your device clock.</p>
-  <strong class="live-clock" data-timezone="{{ g.team.zone }}">{{ live_time }}</strong>
-</section>
-
 <div class="demo-label">
   <h2>Simulated workday</h2>
   <p class="meta-line">The schedule and statuses below use the selected demo time.</p>
@@ -44,8 +35,16 @@
   </section>
   <section class="shift-card" aria-labelledby="shift-heading">
     <div class="eyebrow">{{ g.team.city }} · {{ view.home_zone }}</div>
-    <h2 id="shift-heading">Your simulated time</h2>
-    <div class="big-time">{{ view.home_clock }}</div>
+    <div class="time-pair">
+      <div>
+        <h2 id="shift-heading">Simulated time</h2>
+        <div class="big-time">{{ view.home_clock }}</div>
+      </div>
+      <div>
+        <h2>Real local time</h2>
+        <div class="big-time live-clock" data-timezone="{{ g.team.zone }}">{{ live_time }}</div>
+      </div>
+    </div>
     {% if view.minutes_to_end > 0 %}
       <p>{{ view.minutes_to_end }} minutes until your scheduled clock-out at 17:00.</p>
     {% else %}
