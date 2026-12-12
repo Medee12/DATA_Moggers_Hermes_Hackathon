@@ -6,20 +6,28 @@
     <h1>{{ g.first_name }}’s workday</h1>
     <p class="intro">Start with the team planner to see when everyone is available.</p>
   </div>
+  <div class="time-controls">
+    <div class="mode-controls" aria-label="Time mode">
+      <a class="mode-option {{ 'active' if scenario != 'real' else '' }}" href="{{ url_for('overview', scenario='planning') }}" {% if scenario != 'real' %}aria-current="true"{% endif %}>Demo time</a>
+      <a class="mode-option {{ 'active' if scenario == 'real' else '' }}" href="{{ url_for('overview', scenario='real') }}" {% if scenario == 'real' %}aria-current="true"{% endif %}>Real time</a>
+    </div>
+    {% if scenario != 'real' %}
   <form class="scenario-control" method="get">
     <label for="scenario">Simulated demo time</label>
     <select name="scenario" id="scenario">
-      {% for key, label in scenarios.items() %}
+      {% for key, label in scenarios.items() if key != "real" %}
         <option value="{{ key }}" {% if key == scenario %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
     <button type="submit">Update time</button>
   </form>
+    {% endif %}
+  </div>
 </header>
 
 <div class="demo-label">
-  <h2>Simulated workday</h2>
-  <p class="meta-line">The schedule and statuses below use the selected demo time.</p>
+  <h2>{{ 'Real-time workday' if scenario == 'real' else 'Simulated workday' }}</h2>
+  <p class="meta-line">{{ 'Times use the current clock. Schedules are demo data.' if scenario == 'real' else 'The schedule and statuses below use the selected demo time.' }}</p>
 </div>
 
 <div class="overview-grid">
@@ -29,28 +37,32 @@
     <h2 id="golden-heading">Golden hour</h2>
     <div class="big-time">{{ view.overlap_label }}</div>
     <p>{{ g.team.city }} local time · All three teams are scheduled to work. Check the planner for meetings and focus time.</p>
-    <div class="card-foot"><span class="status-pill">{{ 'Open now' if view.in_overlap else 'Closed for today' }}</span>
+    <div class="card-foot"><span class="status-pill">{{ 'Open now' if view.in_overlap else 'Outside overlap' }}</span>
       <a href="{{ url_for('planner.index', scenario=scenario) }}">Open team planner <span aria-hidden="true">→</span></a>
     </div>
   </section>
   <section class="shift-card" aria-labelledby="shift-heading">
     <div class="eyebrow">{{ g.team.city }} · {{ view.home_zone }}</div>
     <div class="time-pair">
+      {% if scenario != 'real' %}
       <div>
         <h2 id="shift-heading">Simulated time</h2>
         <div class="big-time">{{ view.home_clock }}</div>
       </div>
+      {% endif %}
       <div>
-        <h2>Real local time</h2>
+        <h2 {% if scenario == 'real' %}id="shift-heading"{% endif %}>Real local time</h2>
         <div class="big-time live-clock" data-timezone="{{ g.team.zone }}">{{ live_time }}</div>
       </div>
     </div>
-    {% if view.minutes_to_end > 0 %}
+    {% if view.minutes_to_start > 0 %}
+      <p>{{ view.minutes_to_start }} minutes until your scheduled shift starts at 09:00.</p>
+    {% elif view.minutes_to_end > 0 %}
       <p>{{ view.minutes_to_end }} minutes until your scheduled clock-out at 17:00.</p>
     {% else %}
       <p>{{ -view.minutes_to_end }} minutes past your scheduled clock-out at 17:00.</p>
     {% endif %}
-    <div class="card-foot"><span class="status-pill">{{ 'Within shift' if view.minutes_to_end > 0 else 'After shift' }}</span>
+    <div class="card-foot"><span class="status-pill">{{ 'Before shift' if view.minutes_to_start > 0 else ('Within shift' if view.minutes_to_end > 0 else 'After shift') }}</span>
       <a href="{{ url_for('shifts.index', scenario=scenario) }}">View shift <span aria-hidden="true">→</span></a>
     </div>
   </section>

@@ -21,6 +21,7 @@ TEAMS = (
 )
 HOME = TEAMS[0]
 SCENARIOS = {
+    "real": "Real time",
     "planning": "Cluj · Before golden hour",
     "after_five": "Cluj · Five minutes after shift",
     "morning": "Cluj · Next workday",
@@ -39,6 +40,8 @@ _SNAPSHOTS = {
 
 
 def get_snapshot(key):
+    if key == "real":
+        return datetime.now(timezone.utc)
     return _SNAPSHOTS.get(key, _SNAPSHOTS["overlap"])
 
 
@@ -85,13 +88,15 @@ def make_overview(now, home=HOME):
             "on_shift": start <= now < end,
         })
 
-    _, shift_end = local_shift(home, now)
+    shift_start, shift_end = local_shift(home, now)
+    minutes_to_start = int((shift_start - now).total_seconds() // 60)
     minutes_to_end = int((shift_end - now).total_seconds() // 60)
     return {
         "date": home_now.strftime("%A, %d %B %Y"),
         "home_clock": home_now.strftime("%H:%M"),
         "home_zone": home_now.tzname(),
         "minutes_to_end": minutes_to_end,
+        "minutes_to_start": minutes_to_start,
         "in_overlap": in_overlap,
         "overlap_label": (f"{overlap[0].astimezone(home_zone):%H:%M}–"
                           f"{overlap[1].astimezone(home_zone):%H:%M}"

@@ -22,6 +22,23 @@ class SharedDemoTests(unittest.TestCase):
         app.config["TESTING"] = False
         self.temp.cleanup()
 
+    def test_real_time_mode_is_shared_and_demo_mode_can_be_restored(self):
+        page = self.client.get("/?scenario=real").get_data(as_text=True)
+        self.assertIn("Real-time workday", page)
+        self.assertIn('href="/?scenario=planning"', page)
+        for path in ("/planner?scenario=real", "/shifts?scenario=real", "/messages?scenario=real"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"scenario=real", response.data)
+        self.assertEqual(self.client.post("/shifts/simulate?scenario=real").status_code, 400)
+        with self.client.session_transaction() as state:
+            self.assertEqual(state["demo_phase"], "real")
+        page = self.client.get("/?scenario=planning").get_data(as_text=True)
+        self.assertIn("Simulated workday", page)
+        self.assertIn("15:55", page)
+        response = self.client.post("/shifts/simulate?scenario=planning", follow_redirects=True)
+        self.assertIn("17:05", response.get_data(as_text=True))
+
     def test_simulation_advances_clock_and_preserves_overtime(self):
         self.client.get("/?scenario=planning")
         response = self.client.post("/shifts/simulate?scenario=planning", follow_redirects=True)

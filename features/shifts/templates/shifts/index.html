@@ -26,8 +26,8 @@
 <section class="feature-preview">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">Wednesday, 9 December 2026</div>
-      <h2>Wednesday shift</h2>
+      <div class="eyebrow">{{ view.now.strftime('%A, %d %B %Y') }}</div>
+      <h2>Your shift</h2>
     </div>
     <span class="tag">{{ 'Within shift' if view.remaining >= 0 else 'After scheduled end' }}</span>
   </div>
@@ -74,9 +74,11 @@
     <form method="post" action="{{ url_for('shifts.clock_in', scenario=scenario) }}">
       <button type="submit">Clock in</button>
     </form>
+    {% if scenario != "real" %}
     <form method="post" action="{{ url_for('shifts.simulate', scenario=scenario) }}">
       <button type="submit">Simulate 5 minutes in a work tab after shift</button>
     </form>
+    {% endif %}
     <form method="post" action="{{ url_for('shifts.clock_out', scenario=scenario) }}">
       <button type="submit">Clock out</button>
     </form>
@@ -86,7 +88,7 @@
     <p class="meta-line" style="margin-top: 14px;">Clock-out recorded. Overtime stays at {{ view.recorded_overtime_minutes }} min and repeated clicks will not double-count. Click Clock in to start a fresh shift cycle.</p>
   {% elif view.reminder_fired and not view.reminder_now %}
     <p class="meta-line" style="margin-top: 14px;">Wrap-up reminder already delivered for this shift (not replayed on refresh).</p>
-  {% else %}
+  {% elif scenario != "real" %}
     <p class="meta-line" style="margin-top: 14px;">Simulate five minutes in a work tab after 17:00 to trigger one private reminder, then clock out to record overtime.</p>
   {% endif %}
 </section>

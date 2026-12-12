@@ -26,7 +26,7 @@ ANA_FOCUS_END = time(16, 30)
 GUIDED_START_LOCAL = time(15, 55)
 DEMO_GUIDED_START = datetime(2026, 12, 9, 13, 55, tzinfo=timezone.utc)
 
-_EXACT_SNAPSHOT_PHASES = frozenset({"closing", "overtime", "after_five", "morning"})
+_EXACT_SNAPSHOT_PHASES = frozenset({"closing", "overtime", "after_five", "morning", "real"})
 
 
 @dataclass(frozen=True)

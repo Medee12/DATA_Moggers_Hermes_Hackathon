@@ -286,3 +286,8 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
 .live-clock { font-variant-numeric: tabular-nums; }
 .demo-label { margin-bottom: 14px; }
 .demo-label h2 { font-size: 1.25rem; }
+
+.time-controls { display: grid; gap: 12px; }
+.mode-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.mode-option { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; border: 1px solid var(--ink); border-radius: 7px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.mode-option.active { background: var(--ink); color: white; }

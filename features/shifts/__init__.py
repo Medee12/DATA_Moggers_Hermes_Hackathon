@@ -1,4 +1,4 @@
-from flask import Blueprint, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
 
 from features.shifts.domain import (
     DEFAULT_INTERVAL_ID,
@@ -35,6 +35,8 @@ def index():
 
 @bp.post("/simulate")
 def simulate():
+    if session.get(SESSION_DEMO_PHASE) == "real":
+        abort(400, description="Choose demo time to simulate after-shift activity.")
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, "after_five")
     apply_activity_to_state(
