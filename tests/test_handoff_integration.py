@@ -122,7 +122,7 @@ class HandoffIntegrationTests(unittest.TestCase):
         self.assertIn("7 h 0 min", page)
 
     def test_company_reports_are_visible_only_to_the_recipient(self):
-        # The approved Factory Test is from Berlin to New York.
+        # Team updates stay recipient-specific; Factory Test now requires a send.
         self.client.get("/?scenario=overlap&select_time=1")
         ana = self.client.get("/handoff?scenario=overlap").get_data(as_text=True)
         self.assertIn("Security patch applied", ana)
@@ -139,12 +139,9 @@ class HandoffIntegrationTests(unittest.TestCase):
         self.client.post("/logout?scenario=overlap")
         self.client.post("/login?scenario=overlap", data={"account": "new_york"})
         sam = self.client.get("/handoff?scenario=overlap").get_data(as_text=True)
-        self.assertIn("temperature sensor sent intermittent readings", sam)
-        self.assertIn("loose connector", sam)
-        self.assertIn("Luca secures the connector", sam)
-        self.assertIn("Ana follows up", sam)
+        self.assertNotIn("temperature sensor sent intermittent readings", sam)
         self.assertNotIn("Security patch applied", sam)
-        self.assertEqual(self.client.post("/handoff/acknowledge/3?scenario=overlap").status_code, 302)
+        self.assertEqual(self.client.post("/handoff/acknowledge/3?scenario=overlap").status_code, 404)
 
     def test_overtime_migration_keeps_previously_recorded_rows(self):
         import sqlite3

@@ -301,3 +301,14 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
 .chart-track { display: block; height: 12px; background: #ededed; border-radius: 6px; overflow: hidden; }
 .chart-fill { display: block; height: 100%; background: #171717; }
 .chart-fill-time { background: #888; }
+
+/* A final report can be handed over without sharing private wellbeing metrics. */
+.factory-send-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 18px; }
+.factory-send-form label { flex-basis: 100%; font-weight: 600; }
+.factory-send-form select { max-width: 100%; }
+.factory-history-heading { margin-top: 28px; }
+.factory-transfer { margin-top: 16px; padding: 18px; border: 1px solid var(--rule); border-radius: 9px; }
+.factory-transfer details { margin-block: 14px; }
+.factory-transfer summary { cursor: pointer; font-weight: 600; }
+.factory-transfer h4 { margin-top: 14px; }
+.factory-transfer ul { padding-left: 24px; }

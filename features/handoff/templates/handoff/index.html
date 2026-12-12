@@ -9,11 +9,18 @@
   </div>
 </header>
 
-<section class="feature-preview" aria-labelledby="report-heading">
+<nav class="mode-controls" aria-label="Report sections">
+  <a class="mode-option" href="#daily-report">Daily report</a>
+  <a class="mode-option" href="#factory-test">Factory Test handoff</a>
+  <a class="mode-option" href="#team-updates">Team updates</a>
+</nav>
+{% if factory_notice %}<p class="overtime-warning" role="status">{{ factory_notice }}</p>{% endif %}
+
+<section class="feature-preview" id="daily-report" aria-labelledby="report-heading">
   <div class="section-heading">
     <div>
       <div class="eyebrow">{{ report_date.strftime('%A, %d %B %Y') }} · {{ g.first_name }}</div>
-      <h2 id="report-heading">Your daily report</h2>
+      <h2 id="report-heading">{{ 'Your final daily report' if final_report else 'Your daily report · Preview' }}</h2>
     </div>
   </div>
   <div class="feature-metrics">
@@ -95,10 +102,12 @@
   {% endif %}
 </section>
 
-<section class="feature-preview" aria-labelledby="digest-heading">
+{% include 'handoff/factory.html' %}
+
+<section class="feature-preview" id="team-updates" aria-labelledby="digest-heading">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">Last 24 hours · {{ g.team.city }} time</div>
+      <div class="eyebrow">Team updates · Last 24 hours · {{ g.team.city }} time</div>
       <h2 id="digest-heading">Reports sent to {{ g.team.city }}</h2>
       <p class="meta-line">The demo city teams represent fictional companies.</p>
     </div>
@@ -108,7 +117,6 @@
     <div>
       <div class="eyebrow">From {{ item.sender_city }} · {{ item.owner }} · {{ item.local_time.strftime('%d %b %H:%M %Z') }}</div>
       <p>{{ item.fact }}</p>
-      {% if item.id == 3 %}<p><strong>Responsibility</strong> · Luca carries out the repair and retest. Ana follows up on validation.</p>{% endif %}
       <p><strong>Next action</strong> · {{ item.next_action }}</p>
       {% if item.acknowledged_by %}
       <p class="meta-line">Acknowledged by {{ item.acknowledged_by }}</p>

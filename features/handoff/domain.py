@@ -30,13 +30,6 @@ UPDATES = (
         next_action="Confirm all nodes reported 'Ready' after restart.",
         timestamp_utc=datetime(2026, 12, 9, 0, 15, tzinfo=timezone.utc),
     ),
-    Update(
-        id=3,
-        owner="Luca",
-        fact="Factory Test: the temperature sensor sent intermittent readings. A cable check confirmed a loose connector.",
-        next_action="Luca secures the connector, repeats the test and sends the result to New York. Ana follows up on validation.",
-        timestamp_utc=datetime(2026, 12, 9, 14, 15, tzinfo=timezone.utc),
-    ),
     # Stale entry (more than 24h before 14:30 on Dec 9)
     Update(
         id=4,
@@ -54,6 +47,15 @@ UPDATES = (
         timestamp_utc=datetime(2026, 12, 9, 16, 5, tzinfo=timezone.utc),
     ),
 )
+
+# A separate fictional case, sent only after the user reviews a final report.
+FACTORY_CASE = {
+    "title": "Factory Test · Case 042",
+    "incident": "The temperature sensor sent intermittent readings.",
+    "cause": "A cable check confirmed a loose connector.",
+    "next_action": "Luca secures the connector, repeats the test and shares the result with the receiving company.",
+    "responsibility": "Luca carries out the repair and retest. Ana follows up on validation.",
+}
 
 
 def get_digest(snapshot_utc: datetime) -> list[dict]:
