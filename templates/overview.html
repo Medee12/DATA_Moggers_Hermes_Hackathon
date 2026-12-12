@@ -18,16 +18,9 @@
 </header>
 
 <section class="live-times" aria-labelledby="live-heading">
-  <h2 id="live-heading">Current local times</h2>
-  <p class="meta-line">Live time for each city, based on your device clock.</p>
-  <div class="clock-grid">
-    {% for clock in live_clocks %}
-      <div class="clock-card">
-        <div class="eyebrow">{{ clock.city }}</div>
-        <strong class="live-clock" data-timezone="{{ clock.zone }}">{{ clock.time }}</strong>
-      </div>
-    {% endfor %}
-  </div>
+  <h2 id="live-heading">Your current local time</h2>
+  <p class="meta-line">{{ g.team.city }} · Updates using your device clock.</p>
+  <strong class="live-clock" data-timezone="{{ g.team.zone }}">{{ live_time }}</strong>
 </section>
 
 <div class="demo-label">

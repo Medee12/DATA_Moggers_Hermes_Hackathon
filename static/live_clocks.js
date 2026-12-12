@@ -1,4 +1,4 @@
-// All cities display the same real instant in their own time zone.
+// Display the real time in the signed-in person's time zone.
 function updateLiveClocks() {
   const now = new Date();
   document.querySelectorAll(".live-clock").forEach((clock) => {

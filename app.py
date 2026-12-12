@@ -89,14 +89,9 @@ def logout():
 @app.get("/")
 def overview():
     now = get_snapshot(selected_scenario())
-    real_now = datetime.now(timezone.utc)
-    live_clocks = [
-        {"city": team.city, "zone": team.zone,
-         "time": real_now.astimezone(ZoneInfo(team.zone)).strftime("%H:%M:%S")}
-        for team in TEAMS
-    ]
+    live_time = datetime.now(timezone.utc).astimezone(ZoneInfo(g.team.zone))
     return render_template("overview.html", view=make_overview(now, g.team),
-                           live_clocks=live_clocks)
+                           live_time=live_time.strftime("%H:%M:%S"))
 
 
 if __name__ == "__main__":
