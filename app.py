@@ -1,6 +1,8 @@
 """Entry point for the Golden Hour hackathon prototype."""
 
 import secrets
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
 
@@ -87,7 +89,14 @@ def logout():
 @app.get("/")
 def overview():
     now = get_snapshot(selected_scenario())
-    return render_template("overview.html", view=make_overview(now, g.team))
+    real_now = datetime.now(timezone.utc)
+    live_clocks = [
+        {"city": team.city, "zone": team.zone,
+         "time": real_now.astimezone(ZoneInfo(team.zone)).strftime("%H:%M:%S")}
+        for team in TEAMS
+    ]
+    return render_template("overview.html", view=make_overview(now, g.team),
+                           live_clocks=live_clocks)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@
     <p class="intro">Start with the team planner to see when everyone is available.</p>
   </div>
   <form class="scenario-control" method="get">
-    <label for="scenario">Demo moment</label>
+    <label for="scenario">Simulated demo time</label>
     <select name="scenario" id="scenario">
       {% for key, label in scenarios.items() %}
         <option value="{{ key }}" {% if key == scenario %}selected{% endif %}>{{ label }}</option>
@@ -16,6 +16,24 @@
     <button type="submit">Update time</button>
   </form>
 </header>
+
+<section class="live-times" aria-labelledby="live-heading">
+  <h2 id="live-heading">Current local times</h2>
+  <p class="meta-line">Live time for each city, based on your device clock.</p>
+  <div class="clock-grid">
+    {% for clock in live_clocks %}
+      <div class="clock-card">
+        <div class="eyebrow">{{ clock.city }}</div>
+        <strong class="live-clock" data-timezone="{{ clock.zone }}">{{ clock.time }}</strong>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="demo-label">
+  <h2>Simulated workday</h2>
+  <p class="meta-line">The schedule and statuses below use the selected demo time.</p>
+</div>
 
 <div class="overview-grid">
   <section class="hero-card" aria-labelledby="golden-heading">
@@ -30,7 +48,7 @@
   </section>
   <section class="shift-card" aria-labelledby="shift-heading">
     <div class="eyebrow">{{ g.team.city }} · {{ view.home_zone }}</div>
-    <h2 id="shift-heading">Your local time</h2>
+    <h2 id="shift-heading">Your simulated time</h2>
     <div class="big-time">{{ view.home_clock }}</div>
     {% if view.minutes_to_end > 0 %}
       <p>{{ view.minutes_to_end }} minutes until your scheduled clock-out at 17:00.</p>
@@ -61,4 +79,5 @@
   {% endfor %}
   <p class="timeline-note">Timeline in {{ g.team.city }} time. The vertical line marks {{ view.home_clock }}.</p>
 </section>
+<script src="{{ url_for('static', filename='live_clocks.js') }}" defer></script>
 {% endblock %}
