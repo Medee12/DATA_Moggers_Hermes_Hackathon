@@ -5,14 +5,15 @@ A monochrome workday dashboard for the Hermes Hackathon. An engineer in Cluj can
 ## Run Golden Hour on your laptop in PyCharm
 
 1. **Open the project.** Install Python 3.10 or later and Git. In PyCharm, choose **Clone Repository** (or **Get from VCS**), paste `https://github.com/Medee12/DATA_Moggers_Hermes_Hackathon.git`, and click **Clone**. If you already have the repo, use **File → Open** and select its folder.
-2. **Get the app code.** Open **View → Tool Windows → Terminal**. In the terminal, run the following once Mede has shared the app branch. If you already see `app.py` on your own feature branch, skip this step.
+2. **Open the PyCharm terminal** under **View → Tool Windows → Terminal**. From the project folder, get the latest runnable version from `main`.
 
    ```sh
    git fetch origin
-   git switch Mede
+   git switch main
+   git pull --ff-only origin main
    ```
 
-   Check that `app.py` and `requirements.txt` appear in the project folder. If Git cannot find `Mede`, ask the lead for the published app branch.
+   You should see `app.py` and `requirements.txt` in the project folder.
 
 3. **Start Flask.** On Windows, run these commands in the PyCharm PowerShell terminal:
 
@@ -34,7 +35,9 @@ python3 -m venv .venv
 
 Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last command for your operating system.
 
-## Try Mede's starter
+## Try the demo
+
+Choose **Continue as Ana** (Cluj-Napoca) for the walkthrough below. Luca (Berlin) and Sam (New York) see the same simulated instant in their local time. Use **Sign out** to switch. These one-click profiles are fictional and use Flask's signed session cookie. The message preview always uses Cluj as its example recipient.
 
 1. Open **Overview**. The first snapshot is **16:30 in Cluj**, **15:30 in Berlin** and **09:30 in New York**. All three teams work 09:00–17:00 locally. Their shared hour starts at 16:00 in Cluj.
 2. Select **Five minutes to clock-out** and click **Show**. The line moves to 16:55. Follow **View shift** to check the time remaining.
@@ -54,7 +57,7 @@ The overview, time-zone calculations, scenario selector, navigation and four rea
 - [Project breakdown, demo goals and Git workflow](docs/PROJECT_PLAN.md)
 - [Five owner briefs and ten copy-paste agent prompts](docs/AGENT_PROMPTS.md)
 
-Mede owns the integration branch `Mede`. Teammates base their work on `origin/Mede` once it is published. Each agent works on a separate branch in a separate directory. Feature pull requests target `Mede`.
+Mede owns the integration branch `Mede`. The runnable starter is on `main`. Start new feature branches from `origin/main`. Each agent works on a separate branch in a separate directory. Feature pull requests target `Mede`.
 
 ## Starter checks
 
