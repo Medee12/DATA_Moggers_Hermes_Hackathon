@@ -1,14 +1,284 @@
 {% extends "base.html" %}
 {% block title %}Messages{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="date-line">Recipient · Cluj-Napoca</div><h1>Quiet delivery</h1>
-  <p class="intro">The recipient's local shift determines when routine messages arrive.</p></div></header>
+<style>
+  .msg-banner {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    background: var(--card);
+    font-size: .95rem;
+  }
+  .msg-banner--error { background: var(--ink); color: #fff; }
+  .msg-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .msg-field { display: flex; flex-direction: column; gap: 6px; }
+  .msg-field label { color: var(--muted); font-size: .8rem; font-weight: 600; }
+  .msg-field input[type="text"] {
+    min-height: 40px;
+    padding: 7px 12px;
+    border: 1px solid #ababab;
+    border-radius: 7px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .msg-field--wide { grid-column: 1 / -1; }
+  .msg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .msg-btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--ink); }
+  .msg-btn-secondary:hover { background: #eaeaea; }
+  .msg-prompt-card {
+    margin-bottom: 18px;
+    padding: 20px 24px;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: #fff;
+  }
+  .msg-prompt-card .eyebrow, .msg-prompt-card .meta-line { color: #d1d1d1; }
+  .msg-prompt-card h2 { margin-top: 6px; font-size: 1.45rem; letter-spacing: -.03em; }
+  .msg-prompt-quote {
+    margin-block: 12px;
+    padding: 12px 14px;
+    border-left: 3px solid #fff;
+    background: #2b2b2b;
+    border-radius: 0 8px 8px 0;
+  }
+  .msg-prompt-card button { background: #fff; color: var(--ink); border-color: #fff; }
+  .msg-prompt-card button:hover { background: #e5e5e5; }
+  .msg-prompt-card .msg-btn-secondary { background: transparent; color: #fff; border-color: #9a9a9a; }
+  .msg-prompt-card .msg-btn-secondary:hover { background: #2f2f2f; }
+  .msg-roster {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .msg-list { display: grid; gap: 10px; margin-top: 12px; }
+  .msg-item {
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--paper);
+  }
+  .msg-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .msg-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .msg-panels .feature-preview { margin-top: 0; }
+</style>
+
+<header class="page-heading">
+  <div>
+    <div class="date-line">Recipient · Cluj-Napoca · {{ cluj_clock }} · {{ 'On shift' if working else 'Off work' }}</div>
+    <h1>Quiet delivery</h1>
+    <p class="intro">The recipient's local shift determines when routine messages arrive. Urgent messages notify immediately.</p>
+  </div>
+  <form method="post" action="{{ url_for('messages.next_workday', scenario=scenario) }}">
+    <button type="submit">Next workday (Thu 09:00 EET)</button>
+  </form>
+</header>
+
+{% if composer_error %}
+  <div class="msg-banner msg-banner--error" role="alert">{{ composer_error }}</div>
+{% elif composer_notice %}
+  <div class="msg-banner" role="status">{{ composer_notice }}</div>
+{% endif %}
+
+{% if pending_prompt %}
+<section class="msg-prompt-card" aria-labelledby="urgency-prompt-heading">
+  <div class="eyebrow">Teams notification filter · Sender check</div>
+  <h2 id="urgency-prompt-heading">{{ pending_prompt.recipient_name }} is off work</h2>
+  <p class="meta-line" style="margin-top:6px;">
+    {{ pending_prompt.recipient_name }} ({{ pending_prompt.recipient_city }}) is at {{ pending_prompt.recipient_local_clock }},
+    outside their {{ pending_prompt.shift_label }} work schedule.
+  </p>
+  <blockquote class="msg-prompt-quote">
+    <strong>{{ pending_prompt.sender_name }}:</strong> “{{ pending_prompt.body }}”
+  </blockquote>
+  <p><strong>Is this message urgent?</strong></p>
+  <form class="msg-actions" method="post" action="{{ url_for('messages.confirm_compose', scenario=scenario) }}">
+    <button type="submit" name="decision" value="urgent">Yes, urgent — notify {{ pending_prompt.recipient_name }} now</button>
+    <button type="submit" name="decision" value="routine" class="msg-btn-secondary">No, routine — send at {{ pending_prompt.next_window_label }}</button>
+    <button type="submit" name="decision" value="cancel" class="msg-btn-secondary">Cancel</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="feature-preview" aria-labelledby="teams-filter-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Interactive filter</div>
+      <h2 id="teams-filter-heading">Teams notification filter</h2>
+    </div>
+    <span class="tag">{{ 'Shift open' if working else 'Off-hours filter active' }}</span>
+  </div>
+  <p class="meta-line">Send a Teams message to any teammate. If the receiver is off work, Golden Hour asks whether it is urgent before notifying them.</p>
+  <div class="msg-roster" aria-label="Employee shift status">
+    {% for person in team_statuses %}
+      <span class="tag">{{ person.name }} · {{ person.city }} · {{ person.clock }} · {{ 'On shift' if person.on_shift else 'Off work' }}</span>
+    {% endfor %}
+  </div>
+  <form method="post" action="{{ url_for('messages.compose', scenario=scenario) }}">
+    <div class="msg-form-grid">
+      <div class="msg-field">
+        <label for="sender">Sender</label>
+        <select id="sender" name="sender">
+          {% for person in team_statuses %}
+            <option value="{{ person.key }}" {% if person.key == default_sender %}selected{% endif %}>{{ person.name }} · {{ person.city }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="msg-field">
+        <label for="recipient">Recipient</label>
+        <select id="recipient" name="recipient">
+          {% for person in team_statuses %}
+            <option value="{{ person.key }}" {% if person.key == default_recipient %}selected{% endif %}>{{ person.name }} · {{ person.city }} ({{ 'On shift' if person.on_shift else 'Off work' }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="msg-field msg-field--wide">
+        <label for="body">Teams message</label>
+        <input id="body" name="body" type="text" placeholder="e.g. Can you check the staging logs before tomorrow's sync?" required>
+      </div>
+    </div>
+    <div class="msg-actions">
+      <button type="submit">Send Teams message</button>
+    </div>
+  </form>
+</section>
+
+<section class="feature-preview" aria-labelledby="samples-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Guided demo controls</div>
+      <h2 id="samples-heading">Send sample notifications to Ana</h2>
+    </div>
+    <span class="meta-line">Next Cluj work window: {{ next_window_label }}</span>
+  </div>
+  <div class="feature-metrics">
+    {% for item in fixtures %}
+      {% set item_status = status_map.get(item.id) %}
+      <div>
+        <div class="eyebrow">{{ item.channel }} · {{ item.priority }}</div>
+        <strong>{{ item.title }}</strong>
+        <p class="meta-line" style="margin-top:4px;">From {{ item.sender }}</p>
+        <p style="margin-top:8px;">“{{ item.summary }}”</p>
+        <div class="msg-actions">
+          {% if not item_status %}
+            <form method="post" action="{{ url_for('messages.send_sample', fixture_id=item.id, scenario=scenario) }}">
+              <button type="submit">Send {{ item.title }}</button>
+            </form>
+          {% elif item_status == 'queued' %}
+            <span class="tag">Queued until {{ next_window_label }}</span>
+          {% elif item_status == 'morning' %}
+            <span class="tag">Delivered in morning inbox</span>
+          {% elif item_status == 'immediate' %}
+            <span class="tag">Delivered immediately</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="msg-panels">
+  <section class="feature-preview" aria-labelledby="queue-heading">
+    <div class="eyebrow">Sender view</div>
+    <h2 id="queue-heading">Queued until {{ next_window_label }}</h2>
+    <p class="meta-line" style="margin-top:6px;">Held outside Ana’s alerts until the start of the next work window.</p>
+    <div class="msg-list">
+      {% for item in summary.queued %}
+        <article class="msg-item">
+          <div class="msg-item-head"><strong>{{ item.title }}</strong><span class="tag">{{ item.channel }} · Routine</span></div>
+          <p class="meta-line">From {{ item.sender }} · Releases {{ next_window_label }}</p>
+          <p style="margin-top:6px;">{{ item.summary }}</p>
+        </article>
+      {% endfor %}
+      {% for msg in custom_queued %}
+        <article class="msg-item">
+          <div class="msg-item-head"><strong>{{ msg.sender_name }} → {{ msg.recipient_name }}</strong><span class="tag">Teams · Routine</span></div>
+          <p class="meta-line">Held until {{ msg.next_window_label }}</p>
+          <p style="margin-top:6px;">“{{ msg.body }}”</p>
+        </article>
+      {% endfor %}
+      {% if not summary.queued and not custom_queued %}
+        <p class="meta-line">No routine items waiting in the queue.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="feature-preview" aria-labelledby="immediate-heading">
+    <div class="eyebrow">Recipient notifications</div>
+    <h2 id="immediate-heading">Immediate alerts</h2>
+    <p class="meta-line" style="margin-top:6px;">Urgent overrides and messages sent during active work hours.</p>
+    <div class="msg-list">
+      {% for item in summary.immediate %}
+        <article class="msg-item">
+          <div class="msg-item-head"><strong>{{ item.title }}</strong><span class="tag">{{ item.channel }} · Urgent</span></div>
+          <p class="meta-line">From {{ item.sender }} · Sent immediately</p>
+          <p style="margin-top:6px;">{{ item.summary }}</p>
+        </article>
+      {% endfor %}
+      {% for msg in custom_immediate %}
+        <article class="msg-item">
+          <div class="msg-item-head"><strong>{{ msg.sender_name }} → {{ msg.recipient_name }}</strong><span class="tag">{{ 'Urgent override' if msg.urgent else 'On shift' }}</span></div>
+          <p class="meta-line">{{ msg.delivery_note }}</p>
+          <p style="margin-top:6px;">“{{ msg.body }}”</p>
+        </article>
+      {% endfor %}
+      {% if not summary.immediate and not custom_immediate %}
+        <p class="meta-line">No immediate interruptions received.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="feature-preview" aria-labelledby="morning-heading">
+    <div class="eyebrow">Start of next work window</div>
+    <h2 id="morning-heading">Morning inbox (09:00 EET)</h2>
+    <p class="meta-line" style="margin-top:6px;">Routine items arrive together once the next workday starts.</p>
+    <div class="msg-list">
+      {% for item in summary.morning %}
+        <article class="msg-item">
+          <div class="msg-item-head"><strong>{{ item.title }}</strong><span class="tag">{{ item.channel }} · Released</span></div>
+          <p class="meta-line">From {{ item.sender }} · Arrived Thu 10 Dec · 09:00 EET</p>
+          <p style="margin-top:6px;">{{ item.summary }}</p>
+        </article>
+      {% endfor %}
+      {% for msg in custom_morning %}
+        <article class="msg-item">
+          <div class="msg-item-head"><strong>{{ msg.sender_name }} → {{ msg.recipient_name }}</strong><span class="tag">Teams · Morning batch</span></div>
+          <p class="meta-line">{{ msg.delivery_note }}</p>
+          <p style="margin-top:6px;">“{{ msg.body }}”</p>
+        </article>
+      {% endfor %}
+      {% if not summary.morning and not custom_morning %}
+        <p class="meta-line">Nothing released yet. Click Next workday to deliver queued items.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
 <section class="feature-preview">
   <h2>Delivery preview</h2>
   <div class="feature-metrics">
     <div><div class="eyebrow">Routine update</div><strong>{{ 'Deliver during shift' if working else 'Hold until Thu 09:00 EET' }}</strong><p>“The revised drawing is ready for review.”</p></div>
     <div><div class="eyebrow">Explicitly urgent</div><strong>Deliver immediately</strong><p>“The current test needs a decision.”</p></div>
   </div>
-  <p class="meta-line">These are simulated messages. Person 4 will add the composer and delivery queue.</p>
+  <p class="meta-line">Summary counters: {{ summary.avoided_count }} routine interruption{{ '' if summary.avoided_count == 1 else 's' }} avoided · {{ summary.immediate_count }} urgent alert{{ '' if summary.immediate_count == 1 else 's' }} delivered.</p>
 </section>
 {% endblock %}
