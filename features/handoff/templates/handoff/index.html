@@ -62,20 +62,53 @@
     </div>
   </div>
   <p class="meta-line">Completed work and historical task counts are fictional examples, not measured productivity. Message totals cover the current demo, and overtime is recorded when you clock out.</p>
+
+  <h3>Overtime history</h3>
+  {% if streak >= warning_threshold %}
+  <p class="overtime-warning" role="status"><strong>Overtime warning</strong> · {{ streak }} consecutive calendar days with recorded or example overtime. Consider stopping work and discussing the workload.</p>
+  {% endif %}
+  {% if overtime_days %}
+  <ul class="overtime-list">
+    {% for day in overtime_days %}
+    <li><time datetime="{{ day.date }}">{{ day.date }}</time> · {{ day.minutes }} min{% if day.sample %} · fictional example{% else %} · recorded{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No overtime history recorded for this period.</p>
+  {% endif %}
+  <p class="meta-line">The warning appears after {{ warning_threshold }} consecutive calendar days with more than zero overtime. Example days are labeled.</p>
+
+  <h3>Tasks and time worked</h3>
+  <p class="meta-line">Each row compares fictional completed-task counts with elapsed time between clock-in and clock-out. Bars use separate scales, with values shown beside them.</p>
+  {% if chart %}
+  <div class="work-chart">
+    {% for row in chart %}
+    <div class="work-chart-row">
+      <strong><time datetime="{{ row.date }}">{{ row.date }}</time></strong>
+      <div class="work-chart-metric"><span>Tasks</span><span class="chart-track"><span class="chart-fill" style="width: {{ row.task_width }}%"></span></span><strong>{% if row.tasks is not none %}{{ row.tasks }}{% if row.task_sample %} · example{% endif %}{% else %}Not available{% endif %}</strong></div>
+      <div class="work-chart-metric"><span>Time</span><span class="chart-track"><span class="chart-fill chart-fill-time" style="width: {{ row.time_width }}%"></span></span><strong>{% if row.minutes is not none %}{{ row.minutes // 60 }} h {{ row.minutes % 60 }} min{% if row.time_sample %} · example{% endif %}{% else %}Not recorded{% endif %}</strong></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>No recorded work history for this date.</p>
+  {% endif %}
 </section>
 
 <section class="feature-preview" aria-labelledby="digest-heading">
   <div class="section-heading">
     <div>
       <div class="eyebrow">Last 24 hours · {{ g.team.city }} time</div>
-      <h2 id="digest-heading">Engineering handoff</h2>
+      <h2 id="digest-heading">Reports sent to {{ g.team.city }}</h2>
+      <p class="meta-line">The demo city teams represent fictional companies.</p>
     </div>
   </div>
   {% for item in digest %}
   <article class="feature-metrics">
     <div>
-      <div class="eyebrow">{{ item.owner }} · {{ item.local_time.strftime('%d %b %H:%M %Z') }}</div>
+      <div class="eyebrow">From {{ item.sender_city }} · {{ item.owner }} · {{ item.local_time.strftime('%d %b %H:%M %Z') }}</div>
       <p>{{ item.fact }}</p>
+      {% if item.id == 3 %}<p><strong>Responsibility</strong> · Luca carries out the repair and retest. Ana follows up on validation.</p>{% endif %}
       <p><strong>Next action</strong> · {{ item.next_action }}</p>
       {% if item.acknowledged_by %}
       <p class="meta-line">Acknowledged by {{ item.acknowledged_by }}</p>
@@ -87,7 +120,7 @@
     </div>
   </article>
   {% else %}
-  <p>No updates in the last 24 hours for this demo time.</p>
+  <p>No reports sent to {{ g.team.city }} in the last 24 hours for this demo time.</p>
   {% endfor %}
 </section>
 {% endblock %}

@@ -32,9 +32,9 @@ UPDATES = (
     ),
     Update(
         id=3,
-        owner="Sam",
-        fact="The test meter and line monitor both logged a short interruption.",
-        next_action="Check whether the second line recorded the same event.",
+        owner="Luca",
+        fact="Factory Test: the temperature sensor sent intermittent readings. A cable check confirmed a loose connector.",
+        next_action="Luca secures the connector, repeats the test and sends the result to New York. Ana follows up on validation.",
         timestamp_utc=datetime(2026, 12, 9, 14, 15, tzinfo=timezone.utc),
     ),
     # Stale entry (more than 24h before 14:30 on Dec 9)

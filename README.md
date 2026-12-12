@@ -43,7 +43,7 @@ Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last com
 2. Open **My shift** and click **Clock in**. Open **Team planner**. With the three default employees, a 30-minute slot starts at 16:00 in Cluj, 15:00 in Berlin and 09:00 in New York. Add Ana's focus block to move it to 16:30 in Cluj. The planner also has sample calendars, holidays and optional file uploads.
 3. On **Overview**, select **Five minutes after my shift** and click **Update time**. Open **My shift** and click **Simulate work until selected time**. Ana sees a reminder and five simulated minutes. Click **Clock out** to record five minutes of overtime.
 4. Open **Messages** to send messages between fictional profiles. The screen offers an urgent option for a recipient who is off duty and holds standard messages for a morning digest. Clocking in releases held messages into the morning digest.
-5. Open **Handoff** to see the last 24 hours of fictional engineering updates, their next actions and the acknowledgment button. The daily report shows fictional completed work and historical comparisons, recorded overtime and the demo's message counts. Switch profiles to see an acknowledgment persist.
+5. Open **Handoff** to see the last 24 hours of fictional engineering updates, their next actions and the acknowledgment button. The daily report shows fictional completed work, overtime history, a tasks-and-time chart and the demo's message counts. An overtime warning appears after three consecutive calendar days with overtime. The previous days in the demo are labeled examples. City teams represent fictional companies, and each user sees reports sent to their own company. Switch profiles to see an acknowledgment persist.
 
 **Reset demo** also restores the planner's sample calendars, so any calendar files or edits added to the demo will be removed. Work activity on the Shifts screen is simulated.
 
@@ -55,7 +55,7 @@ Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last com
 | **2 · Shifts** | Clock-in/out controls, a simulated five-minute activity example, one reminder and an overtime counter. | Verify clock-in/out together with messaging and the report during the full walkthrough. |
 | **3 · Planner** | Finds meeting slots across time zones, shifts, focus blocks and sample holidays. Includes editable local calendars and optional sample or file imports. | Verify the chosen demo scenario and reset with the team. |
 | **4 · Messages** | In-app messages between demo profiles, a hold for standard messages when the recipient is off duty, an urgent delivery option and a morning digest. | Verify clock-in/out, recipient switching and digest release in the complete demo. |
-| **5 · Handoff and report** | A 24-hour handoff digest, acknowledgment and daily report are connected to the demo clock, shift records and messages. | Rehearse the full presentation. Historical task comparisons use fictional example data. |
+| **5 · Handoff and report** | A recipient-specific 24-hour digest, acknowledgment, overtime history, warning and workday chart are connected to the demo. | Rehearse the full presentation. Completed tasks and earlier workdays use fictional example data. |
 
 The team can change the plan as the prototype develops. The [project plan](docs/PROJECT_PLAN.md) and [agent prompts](docs/AGENT_PROMPTS.md) contain the earlier division of work. Check the table above and current code for the latest status.
 

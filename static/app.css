@@ -291,3 +291,13 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
 .mode-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .mode-option { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; border: 1px solid var(--ink); border-radius: 7px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .mode-option.active { background: var(--ink); color: white; }
+
+/* Overtime and workday comparison */
+.overtime-warning { border-left: 4px solid var(--ink); padding: 12px 16px; background: #ededed; margin-block: 12px; }
+.overtime-list { margin-block: 12px; padding-left: 24px; }
+.work-chart { display: grid; gap: 14px; margin-block: 16px; }
+.work-chart-row { border: 1px solid var(--rule); border-radius: 9px; padding: 14px; }
+.work-chart-metric { display: grid; grid-template-columns: 48px minmax(40px, 1fr) minmax(85px, auto); gap: 10px; align-items: center; margin-top: 8px; }
+.chart-track { display: block; height: 12px; background: #ededed; border-radius: 6px; overflow: hidden; }
+.chart-fill { display: block; height: 100%; background: #171717; }
+.chart-fill-time { background: #888; }

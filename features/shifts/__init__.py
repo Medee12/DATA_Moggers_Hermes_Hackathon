@@ -114,7 +114,7 @@ def clock_out():
     overtime = apply_clock_out_to_state(session, g.team, now)
     work_date = now.astimezone(ZoneInfo(g.team.zone)).date().isoformat()
     if saved_clock_in:
-        store.save_overtime(g.team.key, work_date, saved_clock_in, overtime)
+        store.save_overtime(g.team.key, work_date, saved_clock_in, overtime, now.isoformat())
     _sync_messages_clock_state(g.team.key, clocked_off=True, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))

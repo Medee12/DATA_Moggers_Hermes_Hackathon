@@ -71,6 +71,7 @@ class MessageStore:
                     work_date TEXT NOT NULL,
                     shift_id TEXT NOT NULL,
                     minutes INTEGER NOT NULL,
+                    clock_out_at TEXT,
                     PRIMARY KEY (team_key, shift_id)
                 );
                 CREATE TABLE IF NOT EXISTS handoff_acknowledgments (
@@ -100,6 +101,9 @@ class MessageStore:
                 """
             )
             self._migrate_existing_schema(conn)
+            overtime_columns = {row["name"] for row in conn.execute("PRAGMA table_info(shift_overtime)")}
+            if "clock_out_at" not in overtime_columns:
+                conn.execute("ALTER TABLE shift_overtime ADD COLUMN clock_out_at TEXT")
 
             count = conn.execute("SELECT COUNT(*) FROM employee_status").fetchone()[0]
             if count == 0:
@@ -532,14 +536,18 @@ class MessageStore:
             ).fetchone()
         return row["clock_in_at"] if row else None
 
-    def save_overtime(self, team_key: str, work_date: str, shift_id: str, minutes: int) -> None:
+    def save_overtime(
+        self, team_key: str, work_date: str, shift_id: str, minutes: int,
+        clock_out_at: str | None = None,
+    ) -> None:
         with self._connect() as conn:
             conn.execute(
-                """INSERT INTO shift_overtime (team_key, work_date, shift_id, minutes)
-                   VALUES (?, ?, ?, ?)
+                """INSERT INTO shift_overtime (team_key, work_date, shift_id, minutes, clock_out_at)
+                   VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(team_key, shift_id)
-                   DO UPDATE SET work_date = excluded.work_date, minutes = excluded.minutes""",
-                (team_key, work_date, shift_id, minutes),
+                   DO UPDATE SET work_date = excluded.work_date, minutes = excluded.minutes,
+                                 clock_out_at = COALESCE(excluded.clock_out_at, shift_overtime.clock_out_at)""",
+                (team_key, work_date, shift_id, minutes, clock_out_at),
             )
             conn.execute("DELETE FROM active_shifts WHERE team_key = ?", (team_key,))
 
@@ -550,6 +558,17 @@ class MessageStore:
                 (team_key, work_date),
             ).fetchone()
         return int(row["total"]) if row["total"] is not None else None
+
+    def overtime_history(self, team_key: str, through_date: str) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT work_date, shift_id, minutes, clock_out_at
+                   FROM shift_overtime
+                   WHERE team_key = ? AND work_date <= ?
+                   ORDER BY work_date DESC, shift_id""",
+                (team_key, through_date),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def acknowledge_update(self, update_id: int, name: str) -> None:
         with self._connect() as conn:
