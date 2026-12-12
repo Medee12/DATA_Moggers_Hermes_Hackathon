@@ -1,0 +1,479 @@
+"""SQLite persistence for Golden Hour in-app messaging and clock-off holding."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+from uuid import uuid4
+
+from core.demo import TEAMS, Team
+from features.messages.domain import (
+    DEMO_NAMES,
+    TEAMS_BY_KEY,
+    format_local_moment,
+    next_shift_start,
+)
+
+
+def default_db_path() -> Path:
+    """Return the SQLite database path used by the messaging feature."""
+    env_path = os.environ.get("GOLDEN_HOUR_DB", "").strip()
+    if env_path:
+        return Path(env_path)
+    return Path(tempfile.gettempdir()) / "golden_hour_messages.sqlite3"
+
+
+class MessageStore:
+    """Thread-safe SQLite repository for employee clock status and messages."""
+
+    def __init__(self, db_path: str | Path | None = None) -> None:
+        self.db_path = Path(db_path) if db_path else default_db_path()
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_schema()
+
+    @contextmanager
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS employee_status (
+                    team_key TEXT PRIMARY KEY,
+                    display_name TEXT NOT NULL DEFAULT '',
+                    city TEXT NOT NULL DEFAULT '',
+                    zone TEXT NOT NULL DEFAULT '',
+                    start_hour INTEGER NOT NULL DEFAULT 9,
+                    end_hour INTEGER NOT NULL DEFAULT 17,
+                    clocked_off INTEGER NOT NULL DEFAULT 0,
+                    clocked_in_override INTEGER NOT NULL DEFAULT 0,
+                    next_shift_iso TEXT NOT NULL DEFAULT '',
+                    next_shift_label TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS messages (
+                    id TEXT PRIMARY KEY,
+                    sender_key TEXT NOT NULL,
+                    sender_name TEXT NOT NULL,
+                    recipient_key TEXT NOT NULL,
+                    recipient_name TEXT NOT NULL,
+                    recipient_city TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    urgent INTEGER NOT NULL DEFAULT 0,
+                    off_work INTEGER NOT NULL DEFAULT 0,
+                    next_window_label TEXT NOT NULL,
+                    next_window_iso TEXT NOT NULL,
+                    delivery_note TEXT NOT NULL,
+                    digest_batch_id TEXT NOT NULL DEFAULT '',
+                    released_at TEXT NOT NULL DEFAULT '',
+                    is_read INTEGER NOT NULL DEFAULT 0,
+                    inbox_deleted INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );
+                """
+            )
+            self._migrate_existing_schema(conn)
+
+            count = conn.execute("SELECT COUNT(*) FROM employee_status").fetchone()[0]
+            if count == 0:
+                self._seed_default_employees(conn)
+
+    def _migrate_existing_schema(self, conn: sqlite3.Connection) -> None:
+        emp_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(employee_status)").fetchall()
+        }
+        for col_name, col_def in (
+            ("display_name", "TEXT NOT NULL DEFAULT ''"),
+            ("city", "TEXT NOT NULL DEFAULT ''"),
+            ("zone", "TEXT NOT NULL DEFAULT ''"),
+            ("start_hour", "INTEGER NOT NULL DEFAULT 9"),
+            ("end_hour", "INTEGER NOT NULL DEFAULT 17"),
+            ("clocked_in_override", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col_name not in emp_cols:
+                conn.execute(f"ALTER TABLE employee_status ADD COLUMN {col_name} {col_def}")
+
+        msg_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(messages)").fetchall()
+        }
+        for col_name, col_def in (
+            ("digest_batch_id", "TEXT NOT NULL DEFAULT ''"),
+            ("released_at", "TEXT NOT NULL DEFAULT ''"),
+            ("is_read", "INTEGER NOT NULL DEFAULT 0"),
+            ("inbox_deleted", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col_name not in msg_cols:
+                conn.execute(f"ALTER TABLE messages ADD COLUMN {col_name} {col_def}")
+
+        # Normalize any legacy statuses left over in an existing local database.
+        conn.execute("UPDATE messages SET status = 'held' WHERE status = 'queued'")
+        conn.execute("UPDATE messages SET status = 'delivered' WHERE status = 'immediate'")
+        conn.execute("UPDATE messages SET status = 'digest' WHERE status = 'morning'")
+
+    def _seed_default_employees(self, conn: sqlite3.Connection) -> None:
+        now_utc = datetime.now(timezone.utc)
+        for team in TEAMS:
+            next_start = next_shift_start(team, now_utc)
+            conn.execute(
+                """
+                INSERT INTO employee_status (
+                    team_key, display_name, city, zone, start_hour, end_hour,
+                    clocked_off, clocked_in_override, next_shift_iso, next_shift_label, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)
+                """,
+                (
+                    team.key,
+                    DEMO_NAMES[team.key],
+                    team.city,
+                    team.zone,
+                    team.start_hour,
+                    team.end_hour,
+                    next_start.isoformat(),
+                    format_local_moment(next_start, team),
+                    now_utc.isoformat(),
+                ),
+            )
+
+    def get_team_directory(self) -> list[Team]:
+        """Return Team schedule objects stored in SQLite (preserving insertion order)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM employee_status ORDER BY rowid ASC"
+            ).fetchall()
+        teams: list[Team] = []
+        for row in rows:
+            key = str(row["team_key"])
+            fallback = TEAMS_BY_KEY.get(key)
+            city = str(row["city"]) or (fallback.city if fallback else key.title())
+            zone = str(row["zone"]) or (fallback.zone if fallback else "UTC")
+            start_hour = int(row["start_hour"]) if row["zone"] else (fallback.start_hour if fallback else 9)
+            end_hour = int(row["end_hour"]) if row["zone"] else (fallback.end_hour if fallback else 17)
+            teams.append(Team(key, city, zone, start_hour, end_hour))
+        return teams or list(TEAMS)
+
+    def get_team_names(self) -> dict[str, str]:
+        """Return mapping from team_key to display name."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT team_key, display_name FROM employee_status ORDER BY rowid ASC"
+            ).fetchall()
+        names = {}
+        for row in rows:
+            key = str(row["team_key"])
+            names[key] = str(row["display_name"]) or DEMO_NAMES.get(key, key.title())
+        return names or dict(DEMO_NAMES)
+
+    def get_employee_statuses(self) -> dict[str, dict[str, object]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM employee_status ORDER BY rowid ASC").fetchall()
+        return {
+            row["team_key"]: {
+                "team_key": row["team_key"],
+                "name": row["display_name"] or DEMO_NAMES.get(row["team_key"], row["team_key"]),
+                "city": row["city"] or (TEAMS_BY_KEY[row["team_key"]].city if row["team_key"] in TEAMS_BY_KEY else ""),
+                "clocked_off": bool(row["clocked_off"]),
+                "clocked_in_override": bool(row["clocked_in_override"]),
+                "next_shift_iso": row["next_shift_iso"],
+                "next_shift_label": row["next_shift_label"],
+                "updated_at": row["updated_at"],
+            }
+            for row in rows
+        }
+
+    def upsert_employee(
+        self,
+        team: Team,
+        display_name: str,
+        clocked_off: bool = False,
+        clocked_in_override: bool = False,
+        reference_moment: datetime | None = None,
+    ) -> None:
+        now = reference_moment or datetime.now(timezone.utc)
+        next_start = next_shift_start(team, now)
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO employee_status (
+                    team_key, display_name, city, zone, start_hour, end_hour,
+                    clocked_off, clocked_in_override, next_shift_iso, next_shift_label, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(team_key) DO UPDATE SET
+                    display_name = excluded.display_name,
+                    city = excluded.city,
+                    zone = excluded.zone,
+                    start_hour = excluded.start_hour,
+                    end_hour = excluded.end_hour,
+                    clocked_off = excluded.clocked_off,
+                    clocked_in_override = excluded.clocked_in_override,
+                    next_shift_iso = excluded.next_shift_iso,
+                    next_shift_label = excluded.next_shift_label,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    team.key,
+                    display_name,
+                    team.city,
+                    team.zone,
+                    team.start_hour,
+                    team.end_hour,
+                    1 if clocked_off else 0,
+                    1 if clocked_in_override else 0,
+                    next_start.isoformat(),
+                    format_local_moment(next_start, team),
+                    now.isoformat(),
+                ),
+            )
+
+    def replace_employees(
+        self,
+        employees: list[tuple[Team, str, bool]],
+        reference_moment: datetime | None = None,
+    ) -> None:
+        """Replace employee roster in SQLite."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM employee_status")
+        for team, name, clocked_off in employees:
+            self.upsert_employee(team, name, clocked_off=clocked_off, reference_moment=reference_moment)
+
+    def is_clocked_off(self, team_key: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT clocked_off FROM employee_status WHERE team_key = ?",
+                (team_key,),
+            ).fetchone()
+        return bool(row and row["clocked_off"])
+
+    def is_clocked_in_override(self, team_key: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT clocked_in_override FROM employee_status WHERE team_key = ?",
+                (team_key,),
+            ).fetchone()
+        return bool(row and row["clocked_in_override"])
+
+    def set_clocked_off(
+        self,
+        team_key: str,
+        clocked_off: bool,
+        reference_moment: datetime | None = None,
+        clocked_in_override: bool = False,
+    ) -> None:
+        now = reference_moment or datetime.now(timezone.utc)
+        teams_map = {t.key: t for t in self.get_team_directory()}
+        names_map = self.get_team_names()
+        team = teams_map[team_key]
+        next_start = next_shift_start(team, now)
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO employee_status (
+                    team_key, display_name, city, zone, start_hour, end_hour,
+                    clocked_off, clocked_in_override, next_shift_iso, next_shift_label, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(team_key) DO UPDATE SET
+                    clocked_off = excluded.clocked_off,
+                    clocked_in_override = excluded.clocked_in_override,
+                    next_shift_iso = excluded.next_shift_iso,
+                    next_shift_label = excluded.next_shift_label,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    team_key,
+                    names_map.get(team_key, team_key.title()),
+                    team.city,
+                    team.zone,
+                    team.start_hour,
+                    team.end_hour,
+                    1 if clocked_off else 0,
+                    1 if clocked_in_override else 0,
+                    next_start.isoformat(),
+                    format_local_moment(next_start, team),
+                    now.isoformat(),
+                ),
+            )
+
+    def clear_all_clock_offs(self, reference_moment: datetime | None = None) -> None:
+        for team in self.get_team_directory():
+            self.set_clocked_off(team.key, False, reference_moment=reference_moment, clocked_in_override=False)
+
+    def add_message(self, msg: dict[str, object]) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO messages (
+                    id, sender_key, sender_name, recipient_key, recipient_name,
+                    recipient_city, body, status, urgent, off_work,
+                    next_window_label, next_window_iso, delivery_note,
+                    digest_batch_id, released_at, is_read, inbox_deleted, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(msg["id"]),
+                    str(msg["sender_key"]),
+                    str(msg["sender_name"]),
+                    str(msg["recipient_key"]),
+                    str(msg["recipient_name"]),
+                    str(msg.get("recipient_city", "")),
+                    str(msg["body"]),
+                    str(msg["status"]),
+                    1 if msg.get("urgent") else 0,
+                    1 if msg.get("off_work") else 0,
+                    str(msg["next_window_label"]),
+                    str(msg["next_window_iso"]),
+                    str(msg["delivery_note"]),
+                    str(msg.get("digest_batch_id", "")),
+                    str(msg.get("released_at", "")),
+                    1 if msg.get("is_read") else 0,
+                    1 if msg.get("inbox_deleted") else 0,
+                    now_iso,
+                ),
+            )
+
+    def list_messages(
+        self,
+        status: str | None = None,
+        recipient_key: str | None = None,
+        sender_key: str | None = None,
+        newest_first: bool = False,
+    ) -> list[dict[str, object]]:
+        clauses: list[str] = []
+        params: list[object] = []
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        if recipient_key is not None:
+            clauses.append("recipient_key = ?")
+            params.append(recipient_key)
+        if sender_key is not None:
+            clauses.append("sender_key = ?")
+            params.append(sender_key)
+
+        query = "SELECT * FROM messages"
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
+        order = "DESC" if newest_first else "ASC"
+        query += f" ORDER BY created_at {order}, rowid {order}"
+
+        with self._connect() as conn:
+            rows = conn.execute(query, tuple(params)).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    def list_inbox(self, recipient_key: str) -> list[dict[str, object]]:
+        """Return visible delivered and digest messages for the recipient (never held or deleted)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM messages
+                WHERE recipient_key = ? AND status IN ('delivered', 'digest') AND inbox_deleted = 0
+                ORDER BY created_at DESC, rowid DESC
+                """,
+                (recipient_key,),
+            ).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    def set_message_read(self, message_id: str, recipient_key: str, is_read: bool) -> dict[str, object]:
+        """Mark an inbox message as read or unread for its recipient."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE messages
+                SET is_read = ?
+                WHERE id = ? AND recipient_key = ? AND status IN ('delivered', 'digest') AND inbox_deleted = 0
+                """,
+                (1 if is_read else 0, message_id, recipient_key),
+            )
+            if cur.rowcount == 0:
+                raise ValueError("Message not found in your inbox.")
+            row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+        return self._row_to_dict(row)
+
+    def delete_inbox_message(self, message_id: str, recipient_key: str) -> None:
+        """Remove a message from the recipient's inbox."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE messages
+                SET inbox_deleted = 1
+                WHERE id = ? AND recipient_key = ? AND status IN ('delivered', 'digest') AND inbox_deleted = 0
+                """,
+                (message_id, recipient_key),
+            )
+            if cur.rowcount == 0:
+                raise ValueError("Message not found in your inbox.")
+
+    def list_sent(self, sender_key: str) -> list[dict[str, object]]:
+        """Return messages sent by the given user, newest first."""
+        return self.list_messages(sender_key=sender_key, newest_first=True)
+
+    def release_held_messages(self, recipient_key: str | None = None) -> list[dict[str, object]]:
+        """Release all held messages for a recipient into their inbox as a Morning Digest."""
+        to_release = self.list_messages(status="held", recipient_key=recipient_key)
+        if not to_release:
+            return []
+
+        batch_id = uuid4().hex[:8]
+        released_at = datetime.now(timezone.utc).isoformat()
+
+        with self._connect() as conn:
+            for msg in to_release:
+                note = "Delivered in Morning Digest upon clock-in."
+                conn.execute(
+                    """
+                    UPDATE messages
+                    SET status = 'digest',
+                        delivery_note = ?,
+                        digest_batch_id = ?,
+                        released_at = ?
+                    WHERE id = ? AND status = 'held'
+                    """,
+                    (note, batch_id, released_at, str(msg["id"])),
+                )
+                msg["status"] = "digest"
+                msg["delivery_note"] = note
+                msg["digest_batch_id"] = batch_id
+                msg["released_at"] = released_at
+
+        return to_release
+
+    def reset_messages(self) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM messages")
+            conn.execute("UPDATE employee_status SET clocked_off = 0, clocked_in_override = 0")
+
+    @staticmethod
+    def _row_to_dict(row: sqlite3.Row) -> dict[str, object]:
+        return {
+            "id": row["id"],
+            "sender_key": row["sender_key"],
+            "sender_name": row["sender_name"],
+            "recipient_key": row["recipient_key"],
+            "recipient_name": row["recipient_name"],
+            "recipient_city": row["recipient_city"],
+            "body": row["body"],
+            "status": row["status"],
+            "urgent": bool(row["urgent"]),
+            "off_work": bool(row["off_work"]),
+            "next_window_label": row["next_window_label"],
+            "next_window_iso": row["next_window_iso"],
+            "delivery_note": row["delivery_note"],
+            "digest_batch_id": row["digest_batch_id"],
+            "released_at": row["released_at"],
+            "is_read": bool(row["is_read"]),
+            "inbox_deleted": bool(row["inbox_deleted"]),
+            "created_at": row["created_at"],
+        }

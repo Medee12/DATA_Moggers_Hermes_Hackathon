@@ -1,14 +1,781 @@
 {% extends "base.html" %}
 {% block title %}Messages{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="date-line">Recipient · Cluj-Napoca</div><h1>Quiet delivery</h1>
-  <p class="intro">The recipient's local shift determines when routine messages arrive.</p></div></header>
-<section class="feature-preview">
-  <h2>Delivery preview</h2>
-  <div class="feature-metrics">
-    <div><div class="eyebrow">Routine update</div><strong>{{ 'Deliver during shift' if working else 'Hold until Thu 09:00 EET' }}</strong><p>“The revised drawing is ready for review.”</p></div>
-    <div><div class="eyebrow">Explicitly urgent</div><strong>Deliver immediately</strong><p>“The current test needs a decision.”</p></div>
+<style>
+  .msg-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .msg-inbox-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .msg-sender-locked {
+    background: var(--paper) !important;
+    color: var(--ink);
+    font-weight: 600;
+    cursor: default;
+  }
+  .msg-banner {
+    margin-bottom: 18px;
+    padding: 13px 16px;
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    background: var(--card);
+    font-size: .92rem;
+  }
+  .msg-banner--error { background: var(--ink); color: #fff; }
+  .msg-roster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .msg-person-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .msg-person-card--off {
+    border-style: dashed;
+    background: #efefef;
+  }
+  .msg-person-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .msg-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .msg-workspace .feature-preview { margin-top: 0; }
+  .msg-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .msg-field { display: flex; flex-direction: column; gap: 6px; }
+  .msg-field label { color: var(--muted); font-size: .8rem; font-weight: 600; }
+  .msg-field input[type="text"] {
+    min-height: 40px;
+    padding: 7px 12px;
+    border: 1px solid #ababab;
+    border-radius: 7px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .msg-field--wide { grid-column: 1 / -1; }
+  .msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .msg-btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--ink); }
+  .msg-btn-secondary:hover { background: #eaeaea; }
+  .msg-btn-sm { min-height: 32px; padding: 4px 10px; font-size: .8rem; }
+  .msg-prompt-card {
+    margin-bottom: 16px;
+    padding: 18px 20px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+  }
+  .msg-prompt-card .eyebrow, .msg-prompt-card .meta-line { color: #d1d1d1; }
+  .msg-prompt-card h3 { margin-top: 6px; font-size: 1.15rem; }
+  .msg-prompt-quote {
+    margin-block: 10px;
+    padding: 10px 12px;
+    border-left: 3px solid #fff;
+    background: #2b2b2b;
+    border-radius: 0 8px 8px 0;
+  }
+  .msg-prompt-card button { background: #fff; color: var(--ink); border-color: #fff; }
+  .msg-prompt-card button:hover { background: #e5e5e5; }
+  .msg-prompt-card .msg-btn-secondary { background: transparent; color: #fff; border-color: #9a9a9a; }
+  .msg-prompt-card .msg-btn-secondary:hover { background: #2f2f2f; }
+  .msg-list { display: grid; gap: 10px; margin-top: 12px; }
+  .msg-item {
+    padding: 13px 15px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--paper);
+  }
+  .msg-item--unread {
+    border-left: 4px solid var(--ink);
+    background: var(--card);
+  }
+  .msg-item--read {
+    background: var(--paper);
+    opacity: .86;
+  }
+  .msg-item--urgent {
+    border: 2px solid var(--ink);
+    background: var(--card);
+  }
+  .msg-item--urgent.msg-item--read {
+    opacity: .9;
+  }
+  .msg-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .msg-item-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .msg-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .badge-unread {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 100px;
+    background: var(--ink);
+    color: #fff;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .badge-urgent {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 100px;
+    background: var(--ink);
+    color: #fff;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .badge-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 100px;
+    font-size: .76rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .digest-box {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1.5px solid var(--ink);
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .digest-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  @media (max-width: 860px) {
+    .msg-workspace { grid-template-columns: 1fr; }
+  }
+</style>
+
+<header class="page-heading">
+  <div>
+    <div class="date-line">In-app messaging · Live 2s auto-sync</div>
+    <h1>Messages</h1>
+    <p class="intro">Send real-time messages across shifts. Standard messages are held in SQLite while a colleague is clocked off and delivered as a Morning Digest upon clock-in; Urgent messages break through immediately.</p>
   </div>
-  <p class="meta-line">These are simulated messages. Person 4 will add the composer and delivery queue.</p>
+  <div class="msg-header-actions">
+    <span class="tag">Signed in as {{ state.viewer.name }} · {{ state.viewer.city }}</span>
+    <form id="reset-form" method="post" action="{{ url_for('messages.reset_demo', scenario=scenario) }}">
+      <button type="submit" class="msg-btn-secondary msg-btn-sm">Reset</button>
+    </form>
+  </div>
+</header>
+
+<div id="msg-banner"
+     class="msg-banner {% if composer_error %}msg-banner--error{% endif %}"
+     role="{% if composer_error %}alert{% else %}status{% endif %}"
+     {% if not composer_error and not composer_notice %}hidden{% endif %}>
+  {{ composer_error or composer_notice or '' }}
+</div>
+
+<section class="feature-preview" aria-labelledby="availability-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Shift availability (SQLite)</div>
+      <h2 id="availability-heading">Team clock status</h2>
+    </div>
+    <span class="badge-live" id="sync-indicator">● Live · auto-polling every 2s ({{ state.synced_at }})</span>
+  </div>
+  <div class="msg-roster-grid" id="team-roster">
+    {% for person in state.team_statuses %}
+      <article class="msg-person-card {% if person.clocked_off %}msg-person-card--off{% endif %}">
+        <div class="msg-person-top">
+          <div>
+            <strong>{{ person.name }}</strong> · <span class="meta-line">{{ person.city }}</span>
+            <div class="meta-line" style="font-size:.82rem;margin-top:2px;">{{ person.clock }} · Shift {{ person.shift }}</div>
+          </div>
+          <span class="tag">{{ 'Clocked Off' if person.clocked_off else 'Clocked In' }}</span>
+        </div>
+        {% if person.clocked_off %}
+          <div class="meta-line" style="font-size:.82rem;">Hold until {{ person.next_window_short if person.next_window_short is defined else person.next_window }} ({{ person.next_window }})</div>
+        {% else %}
+          <div class="meta-line" style="font-size:.82rem;">At work · incoming messages deliver immediately</div>
+        {% endif %}
+        <form method="post"
+              class="availability-form"
+              data-team-key="{{ person.key }}"
+              action="{{ url_for('messages.toggle_availability', scenario=scenario) }}">
+          <input type="hidden" name="team_key" value="{{ person.key }}">
+          {% if person.clocked_off %}
+            <button type="submit" class="msg-btn-sm">Resume Shift / Clock In</button>
+          {% else %}
+            <button type="submit" class="msg-btn-secondary msg-btn-sm">Clock Off</button>
+          {% endif %}
+        </form>
+      </article>
+    {% endfor %}
+  </div>
 </section>
+
+<div class="msg-workspace">
+  <section class="feature-preview" aria-labelledby="compose-heading">
+    <div class="eyebrow">Send a message</div>
+    <h2 id="compose-heading">Composer</h2>
+
+    <div id="urgency-prompt" class="msg-prompt-card" {% if not pending_prompt %}hidden{% endif %}>
+      <div class="eyebrow">Recipient clocked off · Choose delivery</div>
+      <h3 id="prompt-title">{{ (pending_prompt.recipient_name ~ ' is clocked off') if pending_prompt else '' }}</h3>
+      <p id="prompt-text" class="meta-line" style="margin-top:6px;">{{ pending_prompt.prompt_text if pending_prompt else '' }}</p>
+      <blockquote id="prompt-quote" class="msg-prompt-quote">
+        {% if pending_prompt %}
+          <strong>{{ pending_prompt.sender_name }} → {{ pending_prompt.recipient_name }}:</strong> “{{ pending_prompt.body }}”
+        {% endif %}
+      </blockquote>
+      <form id="confirm-form" class="msg-actions" method="post" action="{{ url_for('messages.confirm_compose', scenario=scenario) }}">
+        <button type="submit" name="decision" value="standard">Send as Standard (held until shift)</button>
+        <button type="submit" name="decision" value="urgent" class="msg-btn-secondary">Mark as Urgent (deliver now)</button>
+        <button type="submit" name="decision" value="cancel" class="msg-btn-secondary">Cancel</button>
+      </form>
+    </div>
+
+    <form id="compose-form" method="post" action="{{ url_for('messages.compose', scenario=scenario) }}">
+      <div class="msg-form-grid">
+        <div class="msg-field">
+          <label for="sender-display">From</label>
+          <input id="sender-display" type="text" class="msg-sender-locked" value="{{ state.viewer.name }} · {{ state.viewer.city }}" readonly>
+          <input id="sender" type="hidden" name="sender" value="{{ viewer_key }}">
+        </div>
+        <div class="msg-field">
+          <label for="recipient">To</label>
+          <select id="recipient" name="recipient">
+            {% for person in state.team_statuses if person.key != viewer_key %}
+              <option value="{{ person.key }}" {% if person.key == default_recipient %}selected{% endif %}>
+                {{ person.name }} · {{ person.city }} ({{ 'Clocked Off' if person.clocked_off else 'Clocked In' }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="msg-field msg-field--wide">
+          <label for="body">Message</label>
+          <input id="body" name="body" type="text" placeholder="Write a message to your teammate..." required>
+        </div>
+      </div>
+      <div class="msg-actions">
+        <button type="submit">Send message</button>
+      </div>
+    </form>
+
+    <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--rule);">
+      <div class="eyebrow">Outbox</div>
+      <h3 style="margin-top:4px;font-size:1.05rem;">Sent by {{ state.viewer.name }}</h3>
+      <div id="sent-list" class="msg-list">
+        {% for msg in state.sent %}
+          <article class="msg-item">
+            <div class="msg-item-head">
+              <strong>To {{ msg.recipient_name }}</strong>
+              {% if msg.status == 'held' %}
+                <span class="tag">Held until shift</span>
+              {% elif msg.status == 'digest' %}
+                <span class="tag">Delivered in Morning Digest</span>
+              {% elif msg.urgent %}
+                <span class="badge-urgent">URGENT · Delivered</span>
+              {% else %}
+                <span class="tag">Delivered</span>
+              {% endif %}
+            </div>
+            <p>“{{ msg.body }}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">{{ msg.delivery_note }}</p>
+          </article>
+        {% else %}
+          <p class="meta-line">No sent messages from {{ state.viewer.name }} yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="feature-preview" id="inbox-panel" aria-labelledby="inbox-heading">
+    <div class="section-heading" style="margin-bottom:10px;">
+      <div>
+        <div class="eyebrow">Recipient view · {{ state.viewer.city }}</div>
+        <h2 id="inbox-heading">{{ state.viewer.name }}’s Inbox</h2>
+      </div>
+      <div class="msg-inbox-badges">
+        <span class="{% if state.unread_count > 0 %}badge-unread{% else %}tag{% endif %}" id="unread-count-badge">{{ state.unread_count }} unread</span>
+        <span class="tag" id="viewer-status-tag">{{ 'Clocked Off' if state.viewer.clocked_off else 'Clocked In' }}</span>
+      </div>
+    </div>
+
+    <div id="clocked-off-note" class="meta-line" style="font-size:.88rem;" {% if not state.viewer.clocked_off %}hidden{% endif %}>
+      {{ state.viewer.name }} is clocked off until {{ state.viewer.next_window }}. Standard messages stay hidden until clock-in.
+    </div>
+
+    <div id="digest-section" class="digest-box" {% if not state.digest_messages %}hidden{% endif %}>
+      <div class="digest-box-head">
+        <div>
+          <div class="eyebrow">Clock-in summary</div>
+          <strong>Morning Digest (<span id="digest-count">{{ state.digest_messages | length }}</span> released)</strong>
+        </div>
+        <span class="tag">Morning Digest</span>
+      </div>
+      <div id="digest-list" class="msg-list">
+        {% for msg in state.digest_messages %}
+          <article class="msg-item {% if msg.is_read %}msg-item--read{% else %}msg-item--unread{% endif %}" data-msg-id="{{ msg.id }}">
+            <div class="msg-item-head">
+              <strong>From {{ msg.sender_name }}</strong>
+              <div class="msg-item-badges">
+                {% if msg.is_read %}
+                  <span class="tag">Read</span>
+                {% else %}
+                  <span class="badge-unread">Unread</span>
+                {% endif %}
+                <span class="tag">Digest</span>
+              </div>
+            </div>
+            <p>“{{ msg.body }}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">{{ msg.delivery_note }}</p>
+            <div class="msg-item-actions">
+              <form method="post" class="msg-read-toggle-form" data-msg-id="{{ msg.id }}" data-next-read="{{ 'false' if msg.is_read else 'true' }}" action="{{ url_for('messages.mark_inbox_read', message_id=msg.id, scenario=scenario) }}">
+                <input type="hidden" name="is_read" value="{{ 'false' if msg.is_read else 'true' }}">
+                <button type="submit" class="msg-btn-secondary msg-btn-sm">{{ 'Mark as unread' if msg.is_read else 'Mark as read' }}</button>
+              </form>
+              <form method="post" class="msg-delete-form" data-msg-id="{{ msg.id }}" action="{{ url_for('messages.delete_inbox_message', message_id=msg.id, scenario=scenario) }}">
+                <button type="submit" class="msg-btn-secondary msg-btn-sm">Delete</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="inbox-list" class="msg-list">
+      {% for msg in state.delivered_messages %}
+        <article class="msg-item {% if msg.urgent %}msg-item--urgent{% endif %} {% if msg.is_read %}msg-item--read{% else %}msg-item--unread{% endif %}" data-msg-id="{{ msg.id }}">
+          <div class="msg-item-head">
+            <strong>From {{ msg.sender_name }}</strong>
+            <div class="msg-item-badges">
+              {% if msg.is_read %}
+                <span class="tag">Read</span>
+              {% else %}
+                <span class="badge-unread">Unread</span>
+              {% endif %}
+              {% if msg.urgent %}
+                <span class="badge-urgent">URGENT</span>
+              {% else %}
+                <span class="tag">Delivered</span>
+              {% endif %}
+            </div>
+          </div>
+          <p>“{{ msg.body }}”</p>
+          <p class="meta-line" style="font-size:.8rem;margin-top:6px;">{{ msg.delivery_note }}</p>
+          <div class="msg-item-actions">
+            <form method="post" class="msg-read-toggle-form" data-msg-id="{{ msg.id }}" data-next-read="{{ 'false' if msg.is_read else 'true' }}" action="{{ url_for('messages.mark_inbox_read', message_id=msg.id, scenario=scenario) }}">
+              <input type="hidden" name="is_read" value="{{ 'false' if msg.is_read else 'true' }}">
+              <button type="submit" class="msg-btn-secondary msg-btn-sm">{{ 'Mark as unread' if msg.is_read else 'Mark as read' }}</button>
+            </form>
+            <form method="post" class="msg-delete-form" data-msg-id="{{ msg.id }}" action="{{ url_for('messages.delete_inbox_message', message_id=msg.id, scenario=scenario) }}">
+              <button type="submit" class="msg-btn-secondary msg-btn-sm">Delete</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+      {% if not state.delivered_messages and not state.digest_messages %}
+        <p class="meta-line">No messages in {{ state.viewer.name }}’s inbox.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const viewerKey = {{ viewer_key | tojson }};
+  const scenarioKey = {{ scenario | tojson }};
+  const urls = {
+    state: {{ url_for('messages.api_state') | tojson }},
+    send: {{ url_for('messages.api_send') | tojson }},
+    availability: {{ url_for('messages.api_availability') | tojson }},
+    reset: {{ url_for('messages.api_reset') | tojson }},
+    readTemplate: {{ url_for('messages.api_set_read', message_id='__MSG_ID__') | tojson }},
+    deleteTemplate: {{ url_for('messages.api_delete_inbox_message', message_id='__MSG_ID__') | tojson }},
+    readFormTemplate: {{ url_for('messages.mark_inbox_read', message_id='__MSG_ID__') | tojson }},
+    deleteFormTemplate: {{ url_for('messages.delete_inbox_message', message_id='__MSG_ID__') | tojson }},
+  };
+
+  let pendingPrompt = {{ (pending_prompt if pending_prompt else None) | tojson }};
+  let isSending = false;
+
+  const esc = (val) => String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const bannerEl = document.getElementById('msg-banner');
+  const rosterEl = document.getElementById('team-roster');
+  const syncEl = document.getElementById('sync-indicator');
+  const recipientSelect = document.getElementById('recipient');
+  const senderSelect = document.getElementById('sender');
+  const bodyInput = document.getElementById('body');
+  const composeForm = document.getElementById('compose-form');
+  const promptCard = document.getElementById('urgency-prompt');
+  const promptTitle = document.getElementById('prompt-title');
+  const promptText = document.getElementById('prompt-text');
+  const promptQuote = document.getElementById('prompt-quote');
+  const confirmForm = document.getElementById('confirm-form');
+  const resetForm = document.getElementById('reset-form');
+  const sentListEl = document.getElementById('sent-list');
+  const inboxPanelEl = document.getElementById('inbox-panel');
+  const inboxHeadingEl = document.getElementById('inbox-heading');
+  const unreadCountBadge = document.getElementById('unread-count-badge');
+  const viewerStatusTag = document.getElementById('viewer-status-tag');
+  const clockedOffNote = document.getElementById('clocked-off-note');
+  const digestSection = document.getElementById('digest-section');
+  const digestCountEl = document.getElementById('digest-count');
+  const digestListEl = document.getElementById('digest-list');
+  const inboxListEl = document.getElementById('inbox-list');
+
+  function showBanner(text, isError = false) {
+    if (!text) {
+      bannerEl.hidden = true;
+      return;
+    }
+    bannerEl.textContent = text;
+    bannerEl.className = isError ? 'msg-banner msg-banner--error' : 'msg-banner';
+    bannerEl.setAttribute('role', isError ? 'alert' : 'status');
+    bannerEl.hidden = false;
+  }
+
+  function renderPrompt(prompt) {
+    pendingPrompt = prompt || null;
+    if (!pendingPrompt) {
+      promptCard.hidden = true;
+      return;
+    }
+    promptTitle.textContent = `${pendingPrompt.recipient_name} is clocked off`;
+    promptText.textContent = pendingPrompt.prompt_text;
+    promptQuote.innerHTML = `<strong>${esc(pendingPrompt.sender_name)} → ${esc(pendingPrompt.recipient_name)}:</strong> “${esc(pendingPrompt.body)}”`;
+    promptCard.hidden = false;
+  }
+
+  function renderState(state) {
+    if (!state) return;
+    syncEl.textContent = `● Live · auto-polling every 2s (${state.synced_at})`;
+
+    // Update recipient option labels without losing selection (only colleagues, never self)
+    const selectedRecipient = recipientSelect.value;
+    const colleagues = state.team_statuses.filter((p) => p.key !== state.viewer.key);
+    recipientSelect.innerHTML = colleagues.map((p) => {
+      const statusText = p.clocked_off ? 'Clocked Off' : 'Clocked In';
+      const selected = p.key === selectedRecipient ? 'selected' : '';
+      return `<option value="${esc(p.key)}" ${selected}>${esc(p.name)} · ${esc(p.city)} (${statusText})</option>`;
+    }).join('');
+
+    // Update team availability cards
+    rosterEl.innerHTML = state.team_statuses.map((p) => {
+      const offClass = p.clocked_off ? 'msg-person-card--off' : '';
+      const statusPill = p.clocked_off ? 'Clocked Off' : 'Clocked In';
+      const subText = p.clocked_off
+        ? `Hold until ${esc(p.next_window)}`
+        : 'At work · incoming messages deliver immediately';
+      const btn = p.clocked_off
+        ? `<button type="submit" class="msg-btn-sm">Resume Shift / Clock In</button>`
+        : `<button type="submit" class="msg-btn-secondary msg-btn-sm">Clock Off</button>`;
+      return `
+        <article class="msg-person-card ${offClass}">
+          <div class="msg-person-top">
+            <div>
+              <strong>${esc(p.name)}</strong> · <span class="meta-line">${esc(p.city)}</span>
+              <div class="meta-line" style="font-size:.82rem;margin-top:2px;">${esc(p.clock)} · Shift ${esc(p.shift)}</div>
+            </div>
+            <span class="tag">${statusPill}</span>
+          </div>
+          <div class="meta-line" style="font-size:.82rem;">${subText}</div>
+          <form class="availability-form" data-team-key="${esc(p.key)}">
+            <input type="hidden" name="team_key" value="${esc(p.key)}">
+            ${btn}
+          </form>
+        </article>`;
+    }).join('');
+
+    // Viewer header & status
+    inboxHeadingEl.textContent = `${state.viewer.name}’s Inbox`;
+    const unreadCount = Number(state.unread_count || 0);
+    unreadCountBadge.textContent = `${unreadCount} unread`;
+    unreadCountBadge.className = unreadCount > 0 ? 'badge-unread' : 'tag';
+    viewerStatusTag.textContent = state.viewer.clocked_off ? 'Clocked Off' : 'Clocked In';
+    clockedOffNote.hidden = !state.viewer.clocked_off;
+    if (state.viewer.clocked_off) {
+      clockedOffNote.textContent = `${state.viewer.name} is clocked off until ${state.viewer.next_window}. Standard messages stay hidden until clock-in.`;
+    }
+
+    const renderInboxCard = (m, isDigest) => {
+      const readCls = m.is_read ? 'msg-item--read' : 'msg-item--unread';
+      const urgentCls = !isDigest && m.urgent ? 'msg-item--urgent' : '';
+      const readBadge = m.is_read ? `<span class="tag">Read</span>` : `<span class="badge-unread">Unread</span>`;
+      let statusBadge = `<span class="tag">Delivered</span>`;
+      if (isDigest) {
+        statusBadge = `<span class="tag">Digest</span>`;
+      } else if (m.urgent) {
+        statusBadge = `<span class="badge-urgent">URGENT</span>`;
+      }
+      const nextRead = m.is_read ? 'false' : 'true';
+      const toggleLabel = m.is_read ? 'Mark as unread' : 'Mark as read';
+      const readAction = urls.readFormTemplate.replace('__MSG_ID__', encodeURIComponent(m.id));
+      const deleteAction = urls.deleteFormTemplate.replace('__MSG_ID__', encodeURIComponent(m.id));
+      return `
+        <article class="msg-item ${urgentCls} ${readCls}" data-msg-id="${esc(m.id)}">
+          <div class="msg-item-head">
+            <strong>From ${esc(m.sender_name)}</strong>
+            <div class="msg-item-badges">
+              ${readBadge}
+              ${statusBadge}
+            </div>
+          </div>
+          <p>“${esc(m.body)}”</p>
+          <p class="meta-line" style="font-size:.8rem;margin-top:6px;">${esc(m.delivery_note)}</p>
+          <div class="msg-item-actions">
+            <form method="post" class="msg-read-toggle-form" data-msg-id="${esc(m.id)}" data-next-read="${nextRead}" action="${esc(readAction)}?scenario=${encodeURIComponent(scenarioKey)}">
+              <input type="hidden" name="is_read" value="${nextRead}">
+              <button type="submit" class="msg-btn-secondary msg-btn-sm">${toggleLabel}</button>
+            </form>
+            <form method="post" class="msg-delete-form" data-msg-id="${esc(m.id)}" action="${esc(deleteAction)}?scenario=${encodeURIComponent(scenarioKey)}">
+              <button type="submit" class="msg-btn-secondary msg-btn-sm">Delete</button>
+            </form>
+          </div>
+        </article>`;
+    };
+
+    // Morning Digest section
+    const digest = state.digest_messages || [];
+    digestSection.hidden = digest.length === 0;
+    digestCountEl.textContent = String(digest.length);
+    digestListEl.innerHTML = digest.map((m) => renderInboxCard(m, true)).join('');
+
+    // Delivered Inbox messages (never includes status='held' or deleted)
+    const delivered = state.delivered_messages || [];
+    if (delivered.length === 0 && digest.length === 0) {
+      inboxListEl.innerHTML = `<p class="meta-line">No messages in ${esc(state.viewer.name)}’s inbox.</p>`;
+    } else {
+      inboxListEl.innerHTML = delivered.map((m) => renderInboxCard(m, false)).join('');
+    }
+
+    // Sent messages (Outbox)
+    const sent = state.sent || [];
+    if (sent.length === 0) {
+      sentListEl.innerHTML = `<p class="meta-line">No sent messages from ${esc(state.viewer.name)} yet.</p>`;
+    } else {
+      sentListEl.innerHTML = sent.map((m) => {
+        let badge = `<span class="tag">Delivered</span>`;
+        if (m.status === 'held') {
+          badge = `<span class="tag">Held until shift</span>`;
+        } else if (m.status === 'digest') {
+          badge = `<span class="tag">Delivered in Morning Digest</span>`;
+        } else if (m.urgent) {
+          badge = `<span class="badge-urgent">URGENT · Delivered</span>`;
+        }
+        return `
+          <article class="msg-item">
+            <div class="msg-item-head">
+              <strong>To ${esc(m.recipient_name)}</strong>
+              ${badge}
+            </div>
+            <p>“${esc(m.body)}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">${esc(m.delivery_note)}</p>
+          </article>`;
+      }).join('');
+    }
+  }
+
+  async function pollState() {
+    if (isSending) return;
+    try {
+      const q = new URLSearchParams({ scenario: scenarioKey });
+      const res = await fetch(`${urls.state}?${q.toString()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      renderState(data);
+    } catch (_) {
+      // Keep polling quietly if a transient network glitch happens
+    }
+  }
+
+  async function postJson(url, payload) {
+    const q = new URLSearchParams({ scenario: scenarioKey });
+    const res = await fetch(`${url}?${q.toString()}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || 'Request failed.');
+    }
+    return data;
+  }
+
+  composeForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    isSending = true;
+    try {
+      const data = await postJson(urls.send, {
+        sender: senderSelect.value,
+        recipient: recipientSelect.value,
+        body: bodyInput.value,
+      });
+      if (data.action === 'ask_urgency') {
+        renderPrompt(data.pending);
+        showBanner('');
+      } else {
+        renderPrompt(null);
+        bodyInput.value = '';
+        showBanner(data.notice || 'Message sent.');
+        renderState(data.state);
+      }
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  confirmForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const submitter = ev.submitter;
+    const decision = submitter ? submitter.value : '';
+    if (decision === 'cancel') {
+      renderPrompt(null);
+      showBanner('Message cancelled.');
+      return;
+    }
+    if (!pendingPrompt) return;
+    isSending = true;
+    try {
+      const data = await postJson(urls.send, {
+        sender: pendingPrompt.sender_key,
+        recipient: pendingPrompt.recipient_key,
+        body: pendingPrompt.body,
+        decision,
+      });
+      renderPrompt(null);
+      bodyInput.value = '';
+      showBanner(data.notice || 'Message processed.');
+      renderState(data.state);
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  rosterEl.addEventListener('submit', async (ev) => {
+    const form = ev.target.closest('.availability-form');
+    if (!form) return;
+    ev.preventDefault();
+    const teamKey = form.dataset.teamKey || form.querySelector('input[name="team_key"]').value;
+    isSending = true;
+    try {
+      const data = await postJson(urls.availability, { team_key: teamKey });
+      showBanner(data.notice || '');
+      renderState(data.state);
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  resetForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    isSending = true;
+    try {
+      const data = await postJson(urls.reset, {});
+      renderPrompt(null);
+      bodyInput.value = '';
+      showBanner(data.notice || 'Messaging state reset.');
+      renderState(data.state);
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  inboxPanelEl.addEventListener('submit', async (ev) => {
+    const readForm = ev.target.closest('.msg-read-toggle-form');
+    const deleteForm = ev.target.closest('.msg-delete-form');
+    if (!readForm && !deleteForm) return;
+    ev.preventDefault();
+    isSending = true;
+    try {
+      if (readForm) {
+        const msgId = readForm.dataset.msgId;
+        const isRead = readForm.dataset.nextRead === 'true';
+        const url = urls.readTemplate.replace('__MSG_ID__', encodeURIComponent(msgId));
+        const data = await postJson(url, { is_read: isRead });
+        showBanner(data.notice || '');
+        renderState(data.state);
+      } else if (deleteForm) {
+        const msgId = deleteForm.dataset.msgId;
+        const url = urls.deleteTemplate.replace('__MSG_ID__', encodeURIComponent(msgId));
+        const data = await postJson(url, {});
+        showBanner(data.notice || 'Message deleted from inbox.');
+        renderState(data.state);
+      }
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  // Live 2-second auto-polling + immediate refresh when switching back to tab
+  setInterval(pollState, 2000);
+  window.addEventListener('focus', pollState);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollState();
+  });
+})();
+</script>
 {% endblock %}
