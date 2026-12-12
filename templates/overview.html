@@ -17,7 +17,10 @@
   </form>
 </header>
 
-<section class="live-times" aria-labelledby="live-heading">
+<button type="button" id="toggle-live-time" aria-controls="live-time" aria-expanded="true" hidden>
+  Hide real time
+</button>
+<section class="live-times" id="live-time" aria-labelledby="live-heading">
   <h2 id="live-heading">Your current local time</h2>
   <p class="meta-line">{{ g.team.city }} · Updates using your device clock.</p>
   <strong class="live-clock" data-timezone="{{ g.team.zone }}">{{ live_time }}</strong>

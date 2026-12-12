@@ -14,3 +14,18 @@ function updateLiveClocks() {
 
 updateLiveClocks();
 setInterval(updateLiveClocks, 1000);
+
+const liveTimeButton = document.getElementById("toggle-live-time");
+const liveTimeSection = document.getElementById("live-time");
+
+liveTimeSection.hidden = true;
+liveTimeButton.hidden = false;
+liveTimeButton.textContent = "Show real time";
+liveTimeButton.setAttribute("aria-expanded", "false");
+liveTimeButton.addEventListener("click", () => {
+  const show = liveTimeSection.hidden;
+  liveTimeSection.hidden = !show;
+  liveTimeButton.textContent = show ? "Hide real time" : "Show real time";
+  liveTimeButton.setAttribute("aria-expanded", String(show));
+  if (show) updateLiveClocks();
+});
