@@ -62,6 +62,21 @@ class MessageStore:
                     next_shift_label TEXT NOT NULL DEFAULT '',
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS active_shifts (
+                    team_key TEXT PRIMARY KEY,
+                    clock_in_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS shift_overtime (
+                    team_key TEXT NOT NULL,
+                    work_date TEXT NOT NULL,
+                    shift_id TEXT NOT NULL,
+                    minutes INTEGER NOT NULL,
+                    PRIMARY KEY (team_key, shift_id)
+                );
+                CREATE TABLE IF NOT EXISTS handoff_acknowledgments (
+                    update_id INTEGER PRIMARY KEY,
+                    acknowledged_by TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS messages (
                     id TEXT PRIMARY KEY,
                     sender_key TEXT NOT NULL,
@@ -503,8 +518,62 @@ class MessageStore:
 
         return to_release
 
+    def start_shift(self, team_key: str, clock_in_at: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO active_shifts (team_key, clock_in_at) VALUES (?, ?)",
+                (team_key, clock_in_at),
+            )
+
+    def get_active_shift(self, team_key: str) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT clock_in_at FROM active_shifts WHERE team_key = ?", (team_key,)
+            ).fetchone()
+        return row["clock_in_at"] if row else None
+
+    def save_overtime(self, team_key: str, work_date: str, shift_id: str, minutes: int) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT INTO shift_overtime (team_key, work_date, shift_id, minutes)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(team_key, shift_id)
+                   DO UPDATE SET work_date = excluded.work_date, minutes = excluded.minutes""",
+                (team_key, work_date, shift_id, minutes),
+            )
+            conn.execute("DELETE FROM active_shifts WHERE team_key = ?", (team_key,))
+
+    def get_overtime(self, team_key: str, work_date: str) -> int | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT SUM(minutes) AS total FROM shift_overtime WHERE team_key = ? AND work_date = ?",
+                (team_key, work_date),
+            ).fetchone()
+        return int(row["total"]) if row["total"] is not None else None
+
+    def acknowledge_update(self, update_id: int, name: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO handoff_acknowledgments (update_id, acknowledged_by) VALUES (?, ?)",
+                (update_id, name),
+            )
+
+    def handoff_acknowledgments(self) -> dict[int, str]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT update_id, acknowledged_by FROM handoff_acknowledgments"
+            ).fetchall()
+        return {row["update_id"]: row["acknowledged_by"] for row in rows}
+
+    def reset_report(self) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM active_shifts")
+            conn.execute("DELETE FROM shift_overtime")
+            conn.execute("DELETE FROM handoff_acknowledgments")
+
     def reset_messages(self) -> None:
         with self._connect() as conn:
+            conn.execute("DELETE FROM active_shifts")
             conn.execute("DELETE FROM messages")
             conn.execute("DELETE FROM employee_status")
             self._seed_default_employees(conn)

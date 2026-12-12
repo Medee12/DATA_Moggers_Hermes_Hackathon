@@ -390,7 +390,9 @@ def api_reset():
     now = _resolve_now()
     store = _get_store()
     store.reset_messages()
-    session.pop("shift_clocked_out", None)
+    for key in list(session):
+        if key.startswith("shift_"):
+            session.pop(key)
     session.pop("pending_send", None)
     session.pop("demo_phase", None)
     session.modified = True
@@ -538,7 +540,9 @@ def delete_inbox_message(message_id: str):
 def reset_demo():
     store = _get_store()
     store.reset_messages()
-    session.pop("shift_clocked_out", None)
+    for key in list(session):
+        if key.startswith("shift_"):
+            session.pop(key)
     session.pop("pending_send", None)
     session.pop("demo_phase", None)
     session["messages_notice"] = "Messaging state reset."

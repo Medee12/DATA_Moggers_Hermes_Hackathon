@@ -1,15 +1,93 @@
 {% extends "base.html" %}
-{% block title %}Handoff{% endblock %}
+{% block title %}Handoff and report{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="date-line">Cluj-Napoca → New York</div><h1>Shift handoff</h1>
-  <p class="intro">Give the incoming engineer enough context to handle the next question.</p>
-  <p>{{ 'Current time' if scenario == 'real' else 'Demo time' }} · {{ demo_now.strftime('%a %d %b %Y, %H:%M %Z') }} · {{ g.team.city }}</p></div></header>
-<section class="feature-preview"><h2>Factory test · Case 042</h2>
-  <div class="feature-metrics">
-    <div><div class="eyebrow">Observed at 14:15 UTC</div><p>The test meter and line monitor both logged a short interruption.</p></div>
-    <div><div class="eyebrow">Next action</div><p>Check whether the second line recorded the same event.</p></div>
-    <div><div class="eyebrow">Incoming team</div><p>New York · Awaiting acknowledgment</p></div>
+<header class="page-heading">
+  <div>
+    <div class="date-line">{{ g.team.city }} · {{ demo_now.strftime('%a %d %b %Y, %H:%M %Z') }}</div>
+    <h1>Handoff and report</h1>
+    <p class="intro">Review the last 24 hours and your workday before handing over.</p>
   </div>
-  <p class="meta-line">Fictional handoff. Person 5 will add the 24-hour digest and acceptance action.</p>
+</header>
+
+<section class="feature-preview" aria-labelledby="report-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">{{ report_date.strftime('%A, %d %B %Y') }} · {{ g.first_name }}</div>
+      <h2 id="report-heading">Your daily report</h2>
+    </div>
+  </div>
+  <div class="feature-metrics">
+    <div>
+      <div class="eyebrow">Overtime recorded</div>
+      {% if overtime is not none %}
+      <strong>{{ overtime }} min</strong>
+      <p class="meta-line">Total recorded at clock-out on this day.</p>
+      {% else %}
+      <strong>Not recorded</strong>
+      <p class="meta-line">Clock out to record this shift.</p>
+      {% endif %}
+    </div>
+    <div>
+      <div class="eyebrow">Routine messages held</div>
+      <strong>{{ held_count }}</strong>
+      <p class="meta-line">Sent to you while off duty, since the demo reset.</p>
+    </div>
+    <div>
+      <div class="eyebrow">Urgent messages delivered</div>
+      <strong>{{ urgent_count }}</strong>
+      <p class="meta-line">Sent to you while off duty, since the demo reset.</p>
+    </div>
+  </div>
+  <h3>Example completed work</h3>
+  {% if completed %}
+  <ul>
+    {% for task in completed %}<li>{{ task.fact }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p>No example completed work for this date.</p>
+  {% endif %}
+  <div class="feature-metrics">
+    <div>
+      <div class="eyebrow">Example busiest completion hour</div>
+      {% if best_hour %}<strong>{{ best_hour | join(', ') }}</strong>
+      <p class="meta-line">Most fictional task completions in a local hour.</p>
+      {% else %}<strong>Not available</strong>{% endif %}
+    </div>
+    <div>
+      <div class="eyebrow">Example productivity comparison</div>
+      {% if comparison %}
+      <strong>{{ comparison.count }} task{{ '' if comparison.count == 1 else 's' }}</strong>
+      <p class="meta-line">Previous three workdays averaged {{ comparison.average }} tasks per day{% if comparison.percent is not none %} · {{ '%+d' | format(comparison.percent) }}%{% endif %}.</p>
+      {% else %}<strong>Not available</strong>{% endif %}
+    </div>
+  </div>
+  <p class="meta-line">Completed work and historical task counts are fictional examples, not measured productivity. Message totals cover the current demo, and overtime is recorded when you clock out.</p>
+</section>
+
+<section class="feature-preview" aria-labelledby="digest-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Last 24 hours · {{ g.team.city }} time</div>
+      <h2 id="digest-heading">Engineering handoff</h2>
+    </div>
+  </div>
+  {% for item in digest %}
+  <article class="feature-metrics">
+    <div>
+      <div class="eyebrow">{{ item.owner }} · {{ item.local_time.strftime('%d %b %H:%M %Z') }}</div>
+      <p>{{ item.fact }}</p>
+      <p><strong>Next action</strong> · {{ item.next_action }}</p>
+      {% if item.acknowledged_by %}
+      <p class="meta-line">Acknowledged by {{ item.acknowledged_by }}</p>
+      {% else %}
+      <form method="post" action="{{ url_for('handoff.acknowledge', update_id=item.id, scenario=scenario) }}">
+        <button type="submit">Acknowledge handoff</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  <p>No updates in the last 24 hours for this demo time.</p>
+  {% endfor %}
 </section>
 {% endblock %}

@@ -25,7 +25,7 @@ NAV = (
     ("Team planner", "planner.index"),
     ("My shift", "shifts.index"),
     ("Messages", "messages.index"),
-    ("Handoff", "handoff.index"),
+    ("Handoff & report", "handoff.index"),
 )
 
 # One fictional account per demo team. The session keeps only the team key.
@@ -79,7 +79,9 @@ def login():
 @app.post("/demo/reset")
 def reset_demo():
     reset_planner_calendars(app.config.get("PLANNER_DB_PATH"))
-    _get_store().reset_messages()
+    store = _get_store()
+    store.reset_messages()
+    store.reset_report()
     account = session.get("account")
     session.clear()
     session["account"] = account

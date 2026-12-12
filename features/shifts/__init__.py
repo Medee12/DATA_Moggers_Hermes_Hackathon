@@ -1,4 +1,5 @@
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
 
@@ -39,6 +40,9 @@ def index():
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
     store = _get_store()
     session[SESSION_CLOCKED_OUT] = store.is_clocked_off(g.team.key)
+    saved_clock_in = store.get_active_shift(g.team.key)
+    if saved_clock_in and not session.get(SESSION_CLOCK_IN_AT):
+        session[SESSION_CLOCK_IN_AT] = saved_clock_in
     not_started = not session[SESSION_CLOCKED_OUT] and not store.is_clocked_in_override(g.team.key)
     view = build_shift_view(session, g.team, now, consume_reminder=True)
     view["not_started"] = not_started
@@ -89,6 +93,7 @@ def clock_in():
     store = _get_store()
     if not store.is_clocked_in_override(g.team.key):
         apply_clock_in_to_state(session, g.team, now)
+        store.start_shift(g.team.key, session[SESSION_CLOCK_IN_AT])
         _sync_messages_clock_state(g.team.key, clocked_off=False, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))
@@ -103,7 +108,13 @@ def clock_out():
         abort(400, description="Clock in before clocking out.")
     scenario = _scenario_param()
     now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
-    apply_clock_out_to_state(session, g.team, now)
+    saved_clock_in = store.get_active_shift(g.team.key)
+    if saved_clock_in and not session.get(SESSION_CLOCK_IN_AT):
+        session[SESSION_CLOCK_IN_AT] = saved_clock_in
+    overtime = apply_clock_out_to_state(session, g.team, now)
+    work_date = now.astimezone(ZoneInfo(g.team.zone)).date().isoformat()
+    if saved_clock_in:
+        store.save_overtime(g.team.key, work_date, saved_clock_in, overtime)
     _sync_messages_clock_state(g.team.key, clocked_off=True, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))
