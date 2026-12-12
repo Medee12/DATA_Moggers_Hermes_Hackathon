@@ -2,6 +2,30 @@
 
 A monochrome workday dashboard for the Hermes Hackathon. An engineer in Cluj can see when colleagues in Berlin and New York are available and how close they are to clock-out. The demo uses fictional schedules and stays on a fixed Wednesday so the judges see the same story at any time of day.
 
+## Build for the 10 AM presentation
+
+**Build one laptop demo.** Use the existing Flask app, HTML/Jinja pages, CSS and one-click profiles. Hardcode the employees, calendar and three incoming messages. Make scheduling, queuing, clock-out and reset respond to the judge’s clicks. Label the work-tab activity **Simulated** and show reminders inside the app. Passwords, databases, external APIs, mobile development and device-wide tracking can wait.
+
+**Two-minute story.** Ana in Cluj works with Luca in Berlin and Sam in New York. Move a meeting around Ana’s focus block. Simulate five minutes in a work tab after her shift and let her clock out. Send two routine updates and one urgent alert. Advance to her next workday to show both routine items arriving together. Close with the observed result: two routine interruptions avoided in this demo.
+
+### Give your AI its assignment
+
+Open the repository in PyCharm and run the starter below. In your AI chat, paste the following and replace the brackets with your row and agent letter.
+
+~~~text
+I am Person [number], Agent [A or B], working on Golden Hour. Read README.md, docs/PROJECT_PLAN.md and my block in docs/AGENT_PROMPTS.md. Implement my assignment in my assigned worktree. Follow the shared inputs, expected outputs and file boundaries. Run the checks and commit locally. Report the hash and exact steps my teammate can use to verify the result.
+~~~
+
+| Person | Deliverable by rehearsal | Two agent assignments |
+| --- | --- | --- |
+| 1 · Mede | One demo clock, navigation, reset and the integrated run | Shared clock and reset / overview and controls |
+| 2 · Shifts | Simulated work-tab activity, one reminder and clock-out | Shift rules / interactive shift page |
+| 3 · Planner | A 30-minute meeting that moves around Ana’s focus time | Slot calculation / interactive planner |
+| 4 · Messages | Two items wait for morning, one urgent alert arrives immediately | Delivery rules / queue and morning inbox |
+| 5 · Report and rehearsal | A daily summary and a repeatable two-minute walkthrough | Summary totals / report page and rehearsal |
+
+[Build order, shared data and Git steps](docs/PROJECT_PLAN.md) · [Ten copy-paste assignments](docs/AGENT_PROMPTS.md)
+
 ## Run Golden Hour on your laptop in PyCharm
 
 1. **Open the project.** Install Python 3.10 or later and Git. In PyCharm, choose **Clone Repository** (or **Get from VCS**), paste `https://github.com/Medee12/DATA_Moggers_Hermes_Hackathon.git`, and click **Clone**. If you already have the repo, use **File → Open** and select its folder.
@@ -35,7 +59,7 @@ python3 -m venv .venv
 
 Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last command for your operating system.
 
-## Try the demo
+## Try the current starter
 
 Choose **Continue as Ana** (Cluj-Napoca) for the walkthrough below. Luca (Berlin) and Sam (New York) see the same simulated instant in their local time. Use **Sign out** to switch. These one-click profiles are fictional and use Flask's signed session cookie. The message preview always uses Cluj as its example recipient.
 
@@ -45,33 +69,12 @@ Choose **Continue as Ana** (Cluj-Napoca) for the walkthrough below. Luca (Berlin
 
 The starter has working local clocks, a basic shift overlap and four read-only feature previews. The Messages preview uses one sample recipient and the Handoff page shows a sample case.
 
-## What we plan to build
-
-Each person owns one demo flow. All five use fictional data on the same laptop.
-
-| Owner | Planned demo |
-| --- | --- |
-| 1 · Mede | Switch between a normal day, a focus block and a national holiday. Show each employee’s local schedule and which calendar applies. Connect the four feature pages to the same scenario. |
-| 2 · Shifts | Clock in and out. See active minutes in simulated work apps, message windows and browser tabs after shift end. A private reminder offers a chance to wrap up. |
-| 3 · Planner | Pick employees and find a golden hour that respects their shifts, time zones, national holidays and focus windows. See the slot in each person’s local time. |
-| 4 · Messages | Batch routine email and Microsoft Teams messages into the recipient’s start-of-workday inbox. Only top-priority items interrupt quiet time. |
-| 5 · Handoff and report | Review completed work, best working hours, productivity compared with the last three workdays and total overtime. Hand the next task to a colleague. |
-
-See the [team plan](docs/PROJECT_PLAN.md) for what each owner builds and how to demonstrate it.
-
 ## How the code works
 
 1. A browser opens a URL such as `/?scenario=closing`. `app.py` chooses the overview or forwards a feature URL to its Flask **Blueprint**, a small module that owns a set of routes.
 2. `core/demo.py` supplies the simulated instant. Python's `zoneinfo` converts it to the three local clocks. The common work window starts at the latest shift start and ends at the earliest shift end. A shift includes its start and excludes its end. These fixtures represent daytime shifts on one weekday.
 3. The route passes the result to a **Jinja** template. `templates/base.html` supplies the navigation and page frame. Each page fills in its own content. `static/app.css` controls the black-and-white appearance. The browser receives ordinary HTML and CSS.
 4. Each teammate can extend their own page inside `features/`. Flask already serves the local pages. A future database or external service can sit behind a feature's Python functions when the team decides it needs one.
-
-## Team kickoff
-
-- [Project breakdown, demo goals and Git workflow](docs/PROJECT_PLAN.md)
-- [Five owner briefs and ten copy-paste agent prompts](docs/AGENT_PROMPTS.md)
-
-Mede owns the integration branch `Mede`. The runnable starter is on `main`. Start new feature branches from `origin/main`. Each agent works on a separate branch in a separate directory. Feature pull requests target `Mede`.
 
 ## Starter checks
 
