@@ -1,16 +1,32 @@
-"""Unit tests for Person 3 (Planner): scheduling rules and interactive screen."""
+"""Unit tests for Person 3 (Planner): scheduling rules, mock SQLite calendar DB, and UI."""
 
+import io
+import json
+import tempfile
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from app import app
 from core.demo import TEAMS, Team
+from features.planner.calendar_db import (
+    SAMPLE_DIR,
+    import_calendar_file,
+    import_sample_calendar,
+    init_db,
+    list_calendars,
+    parse_ics_calendar,
+    parse_json_calendar,
+    reset_db,
+)
 from features.planner.domain import (
     DEMO_GUIDED_START,
     ana_focus_block,
+    find_available_slots,
     find_earliest_slot,
     plan_meeting,
+    plan_meeting_from_calendars,
     resolve_search_start,
 )
 
@@ -62,11 +78,9 @@ class PlannerDomainTests(unittest.TestCase):
         self.assertTrue(all(item.finishes_by_shift_end for item in result.local_slots))
 
     def test_empty_result_when_remaining_window_is_too_short(self):
-        # 16:55 Cluj = 14:55 UTC, only 5 minutes left before Ana's 17:00 shift end.
         closing = datetime(2026, 12, 9, 14, 55, tzinfo=timezone.utc)
         self.assertIsNone(find_earliest_slot(closing, focus_enabled=False))
 
-        # 17:05 Cluj = 15:05 UTC, after Ana's shift end.
         after_five = datetime(2026, 12, 9, 15, 5, tzinfo=timezone.utc)
         self.assertIsNone(find_earliest_slot(after_five, focus_enabled=False))
 
@@ -80,7 +94,6 @@ class PlannerDomainTests(unittest.TestCase):
         result = plan_meeting(DEMO_GUIDED_START, focus_enabled=True, extra_blocked=extra)
         self.assertFalse(result.has_slot)
         self.assertEqual(result.local_slots, ())
-        # Shared shift overlap is still available for context in the empty state.
         self.assertIsNotNone(result.shared_overlap)
 
     def test_empty_result_when_teams_do_not_overlap(self):
@@ -117,10 +130,173 @@ class PlannerDomainTests(unittest.TestCase):
         self.assertEqual(result.slot_for("cluj").local_date, "Thu, 10 Dec 2026")
 
 
+class MockCalendarDbTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp_dir.name) / "test_planner.db"
+        init_db(self.db_path)
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def test_seeds_three_default_calendars_and_finds_two_open_slots(self):
+        calendars = list_calendars(self.db_path)
+        self.assertEqual([cal.person_key for cal in calendars], ["cluj", "berlin", "new_york"])
+
+        slots = find_available_slots(
+            DEMO_GUIDED_START,
+            calendars=calendars,
+            duration_minutes=30,
+            focus_enabled=False,
+        )
+        self.assertEqual(
+            slots,
+            (
+                (
+                    datetime(2026, 12, 9, 14, 0, tzinfo=timezone.utc),
+                    datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc),
+                ),
+                (
+                    datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc),
+                    datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc),
+                ),
+            ),
+        )
+
+    def test_parse_ics_handles_tzid_utc_folded_lines_and_all_day_holiday(self):
+        ics_text = (
+            "BEGIN:VCALENDAR\r\n"
+            "VERSION:2.0\r\n"
+            "X-WR-CALNAME:Maya (London)\r\n"
+            "X-WR-TIMEZONE:Europe/London\r\n"
+            "BEGIN:VEVENT\r\n"
+            "DTSTART:20261209T140000Z\r\n"
+            "DTEND:20261209T143000Z\r\n"
+            "SUMMARY:Design\r\n"
+            "  Review\r\n"
+            "END:VEVENT\r\n"
+            "BEGIN:VEVENT\r\n"
+            "DTSTART;VALUE=DATE:20261210\r\n"
+            "DTEND;VALUE=DATE:20261211\r\n"
+            "SUMMARY:National Holiday\r\n"
+            "END:VEVENT\r\n"
+            "END:VCALENDAR\r\n"
+        )
+        payload = parse_ics_calendar(ics_text, default_timezone="Europe/London")
+        self.assertEqual(payload.name, "Maya")
+        self.assertEqual(payload.city, "London")
+        self.assertEqual(payload.timezone, "Europe/London")
+        self.assertEqual(len(payload.events), 2)
+        self.assertEqual(payload.events[0].title, "Design Review")
+        self.assertEqual(payload.events[1].kind, "holiday")
+
+    def test_parse_json_supports_object_and_event_list(self):
+        obj_payload = parse_json_calendar(
+            json.dumps(
+                {
+                    "name": "Elena",
+                    "city": "Madrid",
+                    "timezone": "Europe/Madrid",
+                    "events": [
+                        {
+                            "title": "QA Triage",
+                            "start": "2026-12-09T15:15:00",
+                            "end": "2026-12-09T15:45:00",
+                        }
+                    ],
+                }
+            )
+        )
+        self.assertEqual(obj_payload.name, "Elena")
+        self.assertEqual(len(obj_payload.events), 1)
+        self.assertEqual(
+            obj_payload.events[0].start_utc,
+            datetime(2026, 12, 9, 14, 15, tzinfo=timezone.utc),
+        )
+
+        list_payload = parse_json_calendar(
+            json.dumps([{"title": "Public Holiday", "date": "2026-12-09"}]),
+            default_timezone="Europe/Paris",
+        )
+        self.assertEqual(len(list_payload.events), 1)
+        self.assertEqual(list_payload.events[0].kind, "holiday")
+
+    def test_sample_calendars_shift_split_and_block_slots(self):
+        # 1. Maya (.ics) blocks 14:00-14:30 UTC -> shifts meeting to 16:30-17:00 Cluj.
+        maya, count = import_sample_calendar("maya_london", db_path=self.db_path)
+        self.assertEqual(count, 3)
+        calendars = list_calendars(self.db_path)
+        result_with_maya = plan_meeting_from_calendars(
+            DEMO_GUIDED_START,
+            calendars=calendars,
+            duration_minutes=30,
+            focus_enabled=False,
+        )
+        self.assertTrue(result_with_maya.has_slot)
+        self.assertEqual(result_with_maya.slot_for("cluj").time_range, "16:30–17:00")
+        self.assertEqual(result_with_maya.slot_for(maya.person_key).time_range, "14:30–15:00")
+
+        # 2. Elena (.json) blocks 14:15-14:45 UTC -> 30-min empty, 15-min finds two slots.
+        reset_db(self.db_path)
+        import_sample_calendar("elena_madrid", db_path=self.db_path)
+        calendars_elena = list_calendars(self.db_path)
+        no_30 = plan_meeting_from_calendars(
+            DEMO_GUIDED_START, calendars=calendars_elena, duration_minutes=30
+        )
+        self.assertFalse(no_30.has_slot)
+
+        two_15 = plan_meeting_from_calendars(
+            DEMO_GUIDED_START, calendars=calendars_elena, duration_minutes=15
+        )
+        self.assertEqual(len(two_15.available_slots), 2)
+        self.assertEqual(
+            [opt.slot_for("cluj").time_range for opt in two_15.available_slots],
+            ["16:00–16:15", "16:45–17:00"],
+        )
+
+        # 3. Pierre (.ics) national holiday blocks the whole day.
+        reset_db(self.db_path)
+        import_sample_calendar("pierre_paris_holiday", db_path=self.db_path)
+        calendars_pierre = list_calendars(self.db_path)
+        blocked = plan_meeting_from_calendars(
+            DEMO_GUIDED_START, calendars=calendars_pierre, duration_minutes=30
+        )
+        self.assertFalse(blocked.has_slot)
+        self.assertTrue(any(s.has_holiday for s in blocked.day_summaries))
+
+    def test_full_day_search_for_europe_pair_skips_morning_meetings(self):
+        calendars = [cal for cal in list_calendars(self.db_path) if cal.person_key in {"cluj", "berlin"}]
+        result = plan_meeting_from_calendars(
+            DEMO_GUIDED_START,
+            calendars=calendars,
+            duration_minutes=30,
+            search_full_day=True,
+        )
+        self.assertTrue(result.has_slot)
+        # Cluj 09:00-17:00 & Berlin 09:00-17:00 overlap 10:00-17:00 Cluj.
+        # Luca has 09:30-10:00 CET = 10:30-11:00 Cluj, so earliest slot is 10:00-10:30 Cluj.
+        self.assertEqual(result.slot_for("cluj").time_range, "10:00–10:30")
+        self.assertEqual(result.slot_for("berlin").time_range, "09:00–09:30")
+        # 10:30-11:00 Cluj must NOT appear because Luca has Daily standup.
+        cluj_ranges = [opt.slot_for("cluj").time_range for opt in result.available_slots]
+        self.assertNotIn("10:30–11:00", cluj_ranges)
+
+
 class PlannerPageTests(unittest.TestCase):
     def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp_dir.name) / "page_planner.db"
+        self.prev_db_path = app.config.get("PLANNER_DB_PATH")
+        app.config["PLANNER_DB_PATH"] = str(self.db_path)
         self.client = app.test_client()
         self.client.post("/login", data={"account": "cluj"})
+
+    def tearDown(self):
+        if self.prev_db_path is None:
+            app.config.pop("PLANNER_DB_PATH", None)
+        else:
+            app.config["PLANNER_DB_PATH"] = self.prev_db_path
+        self.tmp_dir.cleanup()
 
     def test_planner_renders_sun_and_three_initial_local_ranges(self):
         response = self.client.get("/planner")
@@ -155,11 +331,9 @@ class PlannerPageTests(unittest.TestCase):
         self.assertIn("Remove Ana’s focus block", after_on)
         self.assertIn("Moved around Ana’s focus block", after_on)
 
-        # Refresh keeps the focus block enabled and does not reset the slot.
         refreshed = self.client.get("/planner").get_data(as_text=True)
         self.assertIn("16:30–17:00 EET", refreshed)
 
-        # Removing the focus block moves the slot back to 16:00 Cluj.
         post_off = self.client.post(
             "/planner/focus?scenario=overlap",
             data={"focus_enabled": "0", "scenario": "overlap"},
@@ -201,6 +375,86 @@ class PlannerPageTests(unittest.TestCase):
         self.assertIn("First 30-minute slot · New York", html)
         self.assertIn("09:00–09:30 EST", html)
         self.assertIn("16:00–16:30 EET", html)
+
+    def test_upload_multiple_calendar_files_recomputes_slots_and_reset_restores(self):
+        maya_bytes = (SAMPLE_DIR / "maya_london.ics").read_bytes()
+        elena_bytes = (SAMPLE_DIR / "elena_madrid.json").read_bytes()
+
+        upload_resp = self.client.post(
+            "/planner/calendars/upload",
+            data={
+                "calendar_files": [
+                    (io.BytesIO(maya_bytes), "maya_london.ics"),
+                    (io.BytesIO(elena_bytes), "elena_madrid.json"),
+                ]
+            },
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(upload_resp.status_code, 200)
+        html = upload_resp.get_data(as_text=True)
+        self.assertIn("Maya · London", html)
+        self.assertIn("Elena · Madrid", html)
+        # Together, Maya (14:00-14:30) and Elena (14:15-14:45) leave only 14:45-15:00 UTC (15 min).
+        self.assertIn("No slot available", html)
+
+        # Switch duration to 15 min -> immediately finds 16:45-17:00 Cluj / 14:45-15:00 London!
+        filter_resp = self.client.post(
+            "/planner/filter",
+            data={
+                "calendars": ["cluj", "berlin", "new_york", "maya_london", "madrid"],
+                "duration": "15",
+                "search_scope": "after_clock",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(filter_resp.status_code, 200)
+        html_15 = filter_resp.get_data(as_text=True)
+        self.assertIn("16:45–17:00 EET", html_15)
+        self.assertIn("14:45–15:00 GMT", html_15)
+
+        # Reset mock DB restores default 3 calendars and 16:00-16:30 EET slot.
+        reset_resp = self.client.post("/planner/calendars/reset", follow_redirects=True)
+        self.assertEqual(reset_resp.status_code, 200)
+        html_reset = reset_resp.get_data(as_text=True)
+        self.assertIn("16:00–16:30 EET", html_reset)
+        self.assertEqual(len(list_calendars(self.db_path)), 3)
+
+    def test_load_sample_calendar_and_add_and_remove_event_routes(self):
+        sample_resp = self.client.post(
+            "/planner/calendars/sample",
+            data={"sample_id": "maya_london"},
+            follow_redirects=True,
+        )
+        self.assertEqual(sample_resp.status_code, 200)
+        html = sample_resp.get_data(as_text=True)
+        # Maya blocks 16:00-16:30 Cluj -> moves slot to 16:30-17:00 Cluj!
+        self.assertIn("16:30–17:00 EET", html)
+        self.assertIn("14:30–15:00 GMT", html)
+
+        # Adding a busy meeting on Luca's calendar at 15:30-16:00 Berlin blocks the remaining slot.
+        add_resp = self.client.post(
+            "/planner/events/add",
+            data={
+                "person_key": "berlin",
+                "title": "Emergency sync",
+                "kind": "meeting",
+                "event_date": "2026-12-09",
+                "start_time": "15:30",
+                "end_time": "16:00",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(add_resp.status_code, 200)
+        self.assertIn("No slot available", add_resp.get_data(as_text=True))
+
+        # Removing Maya's uploaded calendar works via delete endpoint.
+        del_resp = self.client.post(
+            "/planner/calendars/maya_london/delete",
+            follow_redirects=True,
+        )
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertIn("16:00–16:30 EET", del_resp.get_data(as_text=True))
 
 
 if __name__ == "__main__":

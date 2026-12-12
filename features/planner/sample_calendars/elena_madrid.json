@@ -1,0 +1,22 @@
+{
+  "person_key": "madrid",
+  "name": "Elena",
+  "city": "Madrid",
+  "timezone": "Europe/Madrid",
+  "shift_start_hour": 9,
+  "shift_end_hour": 17,
+  "events": [
+    {
+      "title": "Product backlog grooming",
+      "start": "2026-12-09T10:00:00",
+      "end": "2026-12-09T11:00:00",
+      "kind": "meeting"
+    },
+    {
+      "title": "QA Triage (splits golden hour into two 15-min slots)",
+      "start": "2026-12-09T15:15:00",
+      "end": "2026-12-09T15:45:00",
+      "kind": "meeting"
+    }
+  ]
+}

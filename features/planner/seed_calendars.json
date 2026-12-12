@@ -1,0 +1,105 @@
+[
+  {
+    "person_key": "cluj",
+    "name": "Ana",
+    "city": "Cluj-Napoca",
+    "timezone": "Europe/Bucharest",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "Daily standup",
+        "start": "2026-12-09T09:30:00",
+        "end": "2026-12-09T10:00:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "Backend review",
+        "start": "2026-12-09T11:00:00",
+        "end": "2026-12-09T12:00:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "Lunch & quiet prep",
+        "start": "2026-12-09T13:30:00",
+        "end": "2026-12-09T14:15:00",
+        "kind": "busy",
+        "enabled": true
+      },
+      {
+        "title": "Ana's focus block",
+        "start": "2026-12-09T16:00:00",
+        "end": "2026-12-09T16:30:00",
+        "kind": "focus",
+        "enabled": false
+      }
+    ]
+  },
+  {
+    "person_key": "berlin",
+    "name": "Luca",
+    "city": "Berlin",
+    "timezone": "Europe/Berlin",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "Daily standup",
+        "start": "2026-12-09T09:30:00",
+        "end": "2026-12-09T10:00:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "API contract sync",
+        "start": "2026-12-09T11:30:00",
+        "end": "2026-12-09T12:30:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "PR review block",
+        "start": "2026-12-09T14:00:00",
+        "end": "2026-12-09T14:30:00",
+        "kind": "focus",
+        "enabled": true
+      }
+    ]
+  },
+  {
+    "person_key": "new_york",
+    "name": "Sam",
+    "city": "New York",
+    "timezone": "America/New_York",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "Client onboarding",
+        "start": "2026-12-09T10:30:00",
+        "end": "2026-12-09T11:30:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "Deep work focus",
+        "start": "2026-12-09T13:00:00",
+        "end": "2026-12-09T14:00:00",
+        "kind": "focus",
+        "enabled": true
+      },
+      {
+        "title": "Release readiness check",
+        "start": "2026-12-09T15:00:00",
+        "end": "2026-12-09T15:30:00",
+        "kind": "meeting",
+        "enabled": true
+      }
+    ]
+  }
+]

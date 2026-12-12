@@ -11,8 +11,10 @@ from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from core.demo import HOME, TEAMS, Team, local_shift, shared_window
+from features.planner.calendar_db import CalendarProfile
 
 MEETING_DURATION_MINUTES = 30
+ALLOWED_DURATIONS = (15, 30, 45, 60)
 PARTICIPANTS = {
     "cluj": "Ana",
     "berlin": "Luca",
@@ -263,4 +265,257 @@ def plan_meeting(
         focus_enabled=bool(focus_enabled),
         duration_minutes=duration_minutes,
         search_start=aware_start,
+    )
+
+
+@dataclass(frozen=True)
+class LocalCalendarEvent:
+    """One calendar event projected onto its owner's local clock for display."""
+
+    id: int
+    title: str
+    kind: str
+    start: datetime
+    end: datetime
+    enabled: bool
+    is_all_day: bool = False
+
+    @property
+    def time_label(self) -> str:
+        if self.is_all_day:
+            return f"All day · {self.start:%a, %d %b}"
+        return f"{self.start:%H:%M}–{self.end:%H:%M} {self.start.tzname()}"
+
+
+@dataclass(frozen=True)
+class CalendarDaySummary:
+    """One selected participant's shift and busy events on the target workday."""
+
+    profile: CalendarProfile
+    shift_start: datetime
+    shift_end: datetime
+    events: tuple[LocalCalendarEvent, ...]
+
+    @property
+    def shift_label(self) -> str:
+        return f"{self.shift_start:%H:%M}–{self.shift_end:%H:%M} {self.shift_start.tzname()}"
+
+    @property
+    def active_event_count(self) -> int:
+        return sum(1 for item in self.events if item.enabled)
+
+    @property
+    def has_holiday(self) -> bool:
+        return any(item.enabled and item.kind == "holiday" for item in self.events)
+
+
+@dataclass(frozen=True)
+class SlotOption:
+    """One available meeting slot projected across all selected calendars."""
+
+    start_utc: datetime
+    end_utc: datetime
+    local_slots: tuple[LocalSlot, ...]
+
+    def slot_for(self, person_key: str) -> LocalSlot | None:
+        return next((item for item in self.local_slots if item.team_key == person_key), None)
+
+
+@dataclass(frozen=True)
+class CalendarPlannerResult:
+    """Full calendar-backed slot calculation for the interactive Planner screen."""
+
+    calendars: tuple[CalendarProfile, ...]
+    day_summaries: tuple[CalendarDaySummary, ...]
+    available_slots: tuple[SlotOption, ...]
+    shared_overlap: tuple[datetime, datetime] | None
+    shared_local_ranges: tuple[LocalSlot, ...]
+    focus_block: tuple[datetime, datetime]
+    focus_enabled: bool
+    duration_minutes: int
+    search_start: datetime
+    search_full_day: bool
+
+    @property
+    def has_slot(self) -> bool:
+        return bool(self.available_slots)
+
+    @property
+    def first_slot(self) -> SlotOption | None:
+        return self.available_slots[0] if self.available_slots else None
+
+    @property
+    def local_slots(self) -> tuple[LocalSlot, ...]:
+        return self.available_slots[0].local_slots if self.available_slots else ()
+
+    @property
+    def focus_label(self) -> str:
+        start, end = self.focus_block
+        return f"{start:%H:%M}–{end:%H:%M} {start.tzname()}"
+
+    def slot_for(self, person_key: str) -> LocalSlot | None:
+        return self.available_slots[0].slot_for(person_key) if self.available_slots else None
+
+
+def _profile_to_team(profile: CalendarProfile) -> Team:
+    return Team(
+        key=profile.person_key,
+        city=profile.city,
+        zone=profile.timezone,
+        start_hour=profile.shift_start_hour,
+        end_hour=profile.shift_end_hour,
+    )
+
+
+def project_interval_to_calendars(
+    interval: tuple[datetime, datetime],
+    calendars: Sequence[CalendarProfile],
+) -> tuple[LocalSlot, ...]:
+    """Project an aware (start, end) pair onto each selected CalendarProfile."""
+    start, end = _ensure_aware(interval[0]), _ensure_aware(interval[1])
+    projected: list[LocalSlot] = []
+    for profile in calendars:
+        zone = ZoneInfo(profile.timezone)
+        local_start = start.astimezone(zone)
+        local_end = end.astimezone(zone)
+        shift_start, shift_end = local_shift(_profile_to_team(profile), start)
+        projected.append(
+            LocalSlot(
+                team_key=profile.person_key,
+                participant=profile.name,
+                city=profile.city,
+                zone_name=local_start.tzname() or profile.timezone,
+                start=local_start,
+                end=local_end,
+                shift_start=shift_start,
+                shift_end=shift_end,
+            )
+        )
+    return tuple(projected)
+
+
+def find_available_slots(
+    search_start: datetime = DEMO_GUIDED_START,
+    *,
+    calendars: Sequence[CalendarProfile],
+    duration_minutes: int = MEETING_DURATION_MINUTES,
+    focus_enabled: bool = False,
+    search_full_day: bool = False,
+) -> tuple[tuple[datetime, datetime], ...]:
+    """Find all non-overlapping slots of `duration_minutes` open across every calendar."""
+    aware_start = _ensure_aware(search_start)
+    if duration_minutes <= 0 or not calendars:
+        return ()
+
+    windows = [local_shift(_profile_to_team(profile), aware_start) for profile in calendars]
+    overlap = shared_window(windows)
+    if overlap is None:
+        return ()
+
+    candidate_start = overlap[0] if search_full_day else max(overlap[0], aware_start)
+    candidate_end = overlap[1]
+    if candidate_start >= candidate_end:
+        return ()
+
+    blocked: list[tuple[datetime, datetime]] = []
+    for profile in calendars:
+        for ev in profile.events:
+            if ev.enabled:
+                blocked.append((ev.start_utc, ev.end_utc))
+    if focus_enabled and any(profile.person_key == ANA_TEAM_KEY for profile in calendars):
+        blocked.append(ana_focus_block(aware_start))
+
+    duration = timedelta(minutes=duration_minutes)
+    slots: list[tuple[datetime, datetime]] = []
+    for free_start, free_end in subtract_intervals((candidate_start, candidate_end), blocked):
+        cursor = free_start
+        while cursor + duration <= free_end:
+            slots.append(
+                (cursor.astimezone(timezone.utc), (cursor + duration).astimezone(timezone.utc))
+            )
+            cursor += duration
+    return tuple(slots)
+
+
+def plan_meeting_from_calendars(
+    search_start: datetime = DEMO_GUIDED_START,
+    *,
+    calendars: Sequence[CalendarProfile],
+    duration_minutes: int = MEETING_DURATION_MINUTES,
+    focus_enabled: bool = False,
+    search_full_day: bool = False,
+) -> CalendarPlannerResult:
+    """Compute all available slots and per-person calendar schedules for the UI."""
+    aware_start = _ensure_aware(search_start)
+    selected = tuple(calendars)
+    windows = [local_shift(_profile_to_team(profile), aware_start) for profile in selected]
+    overlap = shared_window(windows) if windows else None
+
+    raw_slots = find_available_slots(
+        aware_start,
+        calendars=selected,
+        duration_minutes=duration_minutes,
+        focus_enabled=focus_enabled,
+        search_full_day=search_full_day,
+    )
+    slot_options = tuple(
+        SlotOption(
+            start_utc=slot_start,
+            end_utc=slot_end,
+            local_slots=project_interval_to_calendars((slot_start, slot_end), selected),
+        )
+        for slot_start, slot_end in raw_slots
+    )
+
+    focus_start, focus_end = ana_focus_block(aware_start)
+    day_summaries: list[CalendarDaySummary] = []
+    for profile, (shift_start, shift_end) in zip(selected, windows):
+        zone = ZoneInfo(profile.timezone)
+        day_start = datetime.combine(shift_start.date(), time.min, zone)
+        day_end = day_start + timedelta(days=1)
+        local_events: list[LocalCalendarEvent] = []
+        for ev in profile.events:
+            ev_start = ev.start_utc.astimezone(zone)
+            ev_end = ev.end_utc.astimezone(zone)
+            if ev_end <= day_start or ev_start >= day_end:
+                continue
+            is_ana_focus = (
+                profile.person_key == ANA_TEAM_KEY
+                and ev.kind == "focus"
+                and ev_start == focus_start
+                and ev_end == focus_end
+            )
+            effective_enabled = bool(focus_enabled) if is_ana_focus else ev.enabled
+            is_all_day = (ev_end - ev_start) >= timedelta(hours=23)
+            local_events.append(
+                LocalCalendarEvent(
+                    id=ev.id,
+                    title=ev.title,
+                    kind=ev.kind,
+                    start=ev_start,
+                    end=ev_end,
+                    enabled=effective_enabled,
+                    is_all_day=is_all_day,
+                )
+            )
+        day_summaries.append(
+            CalendarDaySummary(
+                profile=profile,
+                shift_start=shift_start,
+                shift_end=shift_end,
+                events=tuple(local_events),
+            )
+        )
+
+    return CalendarPlannerResult(
+        calendars=selected,
+        day_summaries=tuple(day_summaries),
+        available_slots=slot_options,
+        shared_overlap=overlap,
+        shared_local_ranges=project_interval_to_calendars(overlap, selected) if overlap else (),
+        focus_block=(focus_start, focus_end),
+        focus_enabled=bool(focus_enabled),
+        duration_minutes=duration_minutes,
+        search_start=aware_start,
+        search_full_day=bool(search_full_day),
     )

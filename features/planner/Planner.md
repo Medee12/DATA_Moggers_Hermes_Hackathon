@@ -1,52 +1,58 @@
-# Planner Package Summary (Person 3 · Agents A & B)
+# Planner Package Summary (Person 3 · Mock Calendar DB & Multi-Calendar Slot Finder)
 
 Branch: `Duska`  
-Scope: Golden Hour meeting planner — protect Ana's focus time while finding the earliest shared 30-minute meeting across Cluj-Napoca, Berlin, and New York.
+Scope: Golden Hour meeting planner — backed by a local SQLite mock calendar database (no Microsoft Graph / Teams API permissions required), supporting multi-calendar `.ics` and `.json` uploads, national holidays, focus blocks, and conflict-free slot calculation across time zones.
 
 ## Files Owned and Changed
 
 All changes stay strictly within Person 3's assigned boundaries (`features/planner/` and `tests/test_planner_demo.py`):
 
-- `features/planner/domain.py` (**Agent A · scheduling rules**)
-  - Pure, timezone-aware scheduling helpers built on `core.demo.TEAMS`, `local_shift`, and `shared_window`.
-  - Constants: `MEETING_DURATION_MINUTES = 30`, `PARTICIPANTS`, `ANA_FOCUS_START = 16:00`, `ANA_FOCUS_END = 16:30`, `DEMO_GUIDED_START = 2026-12-09 13:55 UTC` (`15:55 EET`).
-  - Data types: `LocalSlot` and `PlannerResult`.
-  - Functions:
-    - `find_earliest_slot(search_start, *, teams=TEAMS, duration_minutes=30, focus_enabled=False, extra_blocked=()) -> tuple[datetime, datetime] | None`
-    - `plan_meeting(search_start, *, teams=TEAMS, duration_minutes=30, focus_enabled=False, extra_blocked=()) -> PlannerResult`
-    - `ana_focus_block(moment) -> tuple[datetime, datetime]`
-    - `guided_start_for(moment) -> datetime`
-    - `resolve_search_start(phase, snapshot) -> datetime`
-    - `subtract_intervals(window, blocked) -> list[tuple[datetime, datetime]]`
-    - `project_interval_to_teams(interval, teams=TEAMS) -> tuple[LocalSlot, ...]`
-- `features/planner/__init__.py` (**Agent B · Planner Blueprint**)
-  - Keeps existing Blueprint name `planner` and prefix `/planner`.
-  - `GET /planner` (`planner.index`): resolves `session.get("demo_phase") or request.args.get("scenario")`, computes `plan_meeting(...)`, and renders the page.
-  - `POST /planner/focus` (`planner.toggle_focus`): writes `session["focus_enabled"]` (boolean) and redirects (302 PRG) back to `planner.index` preserving the current scenario/phase.
-- `features/planner/templates/planner/index.html` (**Agent B · Planner template**)
-  - Uses existing monochrome styles from `static/app.css` and `static/sun.svg` (no shared template or CSS modifications).
-  - Renders the hero meeting card with sun icon, one-click focus block toggle card, three labeled participant local ranges with local dates, and a readable empty state when no 30-minute slot fits.
-- `tests/test_planner_demo.py` (**Tests for Agents A & B**)
-  - 9 domain tests covering the three-city table, focus-block shift, empty states, naive datetime guard, demo phases, and Thursday morning.
-  - 5 Flask route/session/UI tests covering initial render, toggle persistence, refresh safety, empty states, `demo_phase`, and teammate account views.
+- `features/planner/calendar_db.py` — **Mock SQLite database + `.ics` / `.json` calendar parsers**
+  - Uses Python's standard library `sqlite3` (zero extra pip dependencies).
+  - Tables: `calendars` (person, city, IANA timezone, shift start/end, source) and `calendar_events` (title, UTC start/end, kind: `meeting` / `focus` / `holiday` / `busy`, enabled).
+  - Auto-seeds from `features/planner/seed_calendars.json` on first run into `%TEMP%/golden_hour_planner.db` (overridable via `PLANNER_DB_PATH` env var or `app.config["PLANNER_DB_PATH"]`), keeping `git status` clean.
+  - Parses standard RFC 5545 `.ics` files (UTC `Z`, `TZID=...`, folded lines, all-day `VALUE=DATE` holidays) and `.json` calendars (object with metadata + events, or plain event list).
+  - Supports uploading one or multiple calendar files at once, merging into an existing person's calendar, loading bundled sample files, adding/deleting individual events, and resetting the mock DB.
+- `features/planner/seed_calendars.json` — Default mock DB seed for **Ana (Cluj-Napoca)**, **Luca (Berlin)**, and **Sam (New York)** on Wednesday, 9 December 2026 (including realistic morning/midday meetings plus Ana's toggleable `16:00–16:30` focus block).
+- `features/planner/sample_calendars/` — Ready-to-upload demo calendar files:
+  - `maya_london.ics` — Maya in London (`Europe/London`, blocks `14:00–14:30 UTC` = `16:00–16:30 Cluj`, shifting the meeting to `16:30–17:00 Cluj`).
+  - `elena_madrid.json` — Elena in Madrid (`Europe/Madrid`, blocks `15:15–15:45 CET`, splitting the hour into two 15-minute slots).
+  - `pierre_paris_holiday.ics` — Pierre in Paris (`Europe/Paris`, all-day `VALUE=DATE:20261209` National Holiday blocking the workday).
+- `features/planner/domain.py` — **Scheduling rules (Agent A + calendar-aware extensions)**
+  - Preserves all original helpers (`find_earliest_slot`, `plan_meeting`, `ana_focus_block`, `resolve_search_start`, `subtract_intervals`, `project_interval_to_teams`).
+  - Adds `find_available_slots(...)` and `plan_meeting_from_calendars(...)` to compute every conflict-free slot across all selected SQLite calendars (respecting shifts, meetings, focus blocks, and national holidays).
+- `features/planner/__init__.py` — **Planner Flask Blueprint (Agent B)**
+  - `GET /planner` (`planner.index`) — Renders hero card, focus block toggle, participant/duration/window selector, all open slots, upload form, sample loaders, and per-person busy schedules.
+  - `POST /planner/focus` — Toggles `session["focus_enabled"]` (PRG redirect).
+  - `POST /planner/filter` — Selects calendars, meeting duration (`15`/`30`/`45`/`60` min), and window (`After demo clock` vs `Full workday`).
+  - `POST /planner/calendars/upload` — Uploads one or multiple `.ics` / `.json` files into SQLite and auto-selects them.
+  - `POST /planner/calendars/sample` — One-click import of a bundled sample calendar file.
+  - `POST /planner/calendars/<person_key>/delete` — Deletes an uploaded calendar.
+  - `POST /planner/events/add` & `POST /planner/events/<id>/delete` — Adds or removes a busy event, focus block, or national holiday.
+  - `POST /planner/calendars/reset` — Restores the SQLite mock DB to the default Ana, Luca, and Sam seed.
+- `features/planner/templates/planner/index.html` — Monochrome Planner UI reusing `static/app.css` and `static/sun.svg`.
+- `tests/test_planner_demo.py` — **21 Planner unit tests** (9 domain + 5 SQLite/parser + 7 Flask route/upload/UI tests).
 
 ## Shared Contracts Respected
 
-- **Session key owned:** `session["focus_enabled"]` (`bool`, defaults to `False`).
-- **Clock contract:** reads `get_snapshot(session.get("demo_phase") or request.args.get("scenario"))`. Anchors `planning` / starter default `overlap` at `15:55 Cluj` so the demo works both before and after Mede merges the `planning` snapshot key.
-- **No shared files modified:** `app.py`, `core/`, `templates/`, `static/`, and other `features/*/` directories are untouched.
+- **Session keys kept small:** `focus_enabled` (`bool`, per plan), plus small UI preferences (`planner_selected`, `planner_duration`, `planner_full_day`). All calendar & event data lives in SQLite, not in the session cookie.
+- **Clock contract:** reads `get_snapshot(session.get("demo_phase") or request.args.get("scenario"))`.
+- **No shared files modified:** `app.py`, `core/`, `templates/`, `static/`, `README.md`, and `requirements.txt` are untouched.
 
 ## Expected Demo Results (Wednesday, 9 December 2026)
 
-| State | Ana · Cluj-Napoca | Luca · Berlin | Sam · New York |
-| --- | --- | --- | --- |
-| Focus block off (`focus_enabled = False`) | `16:00–16:30 EET` | `15:00–15:30 CET` | `09:00–09:30 EST` |
-| Focus block on (`focus_enabled = True`, excludes `16:00–16:30 EET`) | `16:30–17:00 EET` | `15:30–16:00 CET` | `09:30–10:00 EST` |
-| Near/past shift end (`closing`, `overtime`, `after_five`) | Readable empty state (`No slot available`) | — | — |
+| Scenario | Open Slots (Cluj / Berlin / New York / Extra) |
+| --- | --- |
+| Default 3 calendars, focus off (`30 min`) | `16:00–16:30 EET` / `15:00–15:30 CET` / `09:00–09:30 EST` (plus `16:30–17:00 EET`) |
+| Add Ana's focus block (`16:00–16:30 EET`) | Moves to `16:30–17:00 EET` / `15:30–16:00 CET` / `09:30–10:00 EST` |
+| Upload/Load `maya_london.ics` (focus off) | Maya's `14:00–14:30 UTC` meeting shifts all 4 cities to `16:30–17:00 EET` / `14:30–15:00 GMT` |
+| Upload/Load `elena_madrid.json` | No 30-min slot fits; switch duration to **15 min** -> `16:00–16:15 EET` and `16:45–17:00 EET` |
+| Upload/Load `pierre_paris_holiday.ics` | Blocked by Pierre's all-day National Holiday (readable empty state) |
+| Select Ana + Luca + **Full workday** | Finds open European daytime slots around their morning/midday meetings (e.g. `10:00–10:30 EET`, skipping `10:30–11:00` standup) |
 
 ## Teammate Verification Steps
 
-1. Run unit tests:
+1. Run the full test suite:
    ```powershell
    .\.venv\Scripts\python.exe -m unittest discover -s tests -v
    ```
@@ -54,14 +60,7 @@ All changes stay strictly within Person 3's assigned boundaries (`features/plann
    ```powershell
    .\.venv\Scripts\python.exe app.py
    ```
-3. Open `http://127.0.0.1:5000`, sign in as **Ana (Cluj-Napoca)**, and click **Golden hour** (`/planner`).
-4. Confirm the first 30-minute slot shows:
-   - Cluj-Napoca `16:00–16:30 EET`
-   - Berlin `15:00–15:30 CET`
-   - New York `09:00–09:30 EST`
-5. Click **Add Ana's focus block** and confirm the slot moves to:
-   - Cluj-Napoca `16:30–17:00 EET`
-   - Berlin `15:30–16:00 CET`
-   - New York `09:30–10:00 EST`
-6. Refresh the page to verify the focus block stays active; click **Remove Ana's focus block** to return to `16:00–16:30 EET`.
-7. Visit `http://127.0.0.1:5000/planner?scenario=closing` to verify the readable empty state.
+3. Open `http://127.0.0.1:5000`, sign in as **Ana (Cluj-Napoca)**, and open **Golden hour** (`/planner`).
+4. Verify the 2-minute baseline: `16:00–16:30 EET` / `15:00–15:30 CET` / `09:00–09:30 EST`; click **Add Ana's focus block** -> moves to `16:30–17:00 EET`. Click **Remove Ana's focus block**.
+5. Upload one or more files from `features/planner/sample_calendars/` (or click **+ Maya · London (.ics)** / **+ Elena · Madrid (.json)** / **+ Pierre · Paris (.ics)**) and watch available slots recompute immediately from the SQLite mock database.
+6. Test changing **Duration** (`15 min`) and **Window** (`Full workday`), then click **Reset mock calendars** to return cleanly to the default 3-person demo.
