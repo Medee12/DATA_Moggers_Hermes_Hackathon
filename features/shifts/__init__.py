@@ -1,13 +1,68 @@
-from flask import Blueprint, g, render_template, session
+from flask import Blueprint, g, redirect, render_template, request, session, url_for
 
-from core.demo import get_snapshot, local_shift
+from features.shifts.domain import (
+    DEFAULT_INTERVAL_ID,
+    SESSION_DEMO_PHASE,
+    SIMULATED_AFTER_SHIFT_MINUTES,
+    apply_activity_to_state,
+    apply_clock_in_to_state,
+    apply_clock_out_to_state,
+    build_shift_view,
+    resolve_shift_moment,
+)
 
 bp = Blueprint("shifts", __name__, url_prefix="/shifts", template_folder="templates")
 
 
+def _scenario_param() -> str:
+    return request.args.get("scenario", "overlap")
+
+
 @bp.get("", strict_slashes=False)
 def index():
-    now = get_snapshot(session.get("demo_phase"))
-    start, end = local_shift(g.team, now)
-    remaining = int((end - now).total_seconds() // 60)
-    return render_template("shifts/index.html", start=start, end=end, remaining=remaining)
+    scenario = _scenario_param()
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
+    view = build_shift_view(session, g.team, now, consume_reminder=True)
+    session.modified = True
+    return render_template(
+        "shifts/index.html",
+        view=view,
+        start=view["start"],
+        end=view["end"],
+        remaining=view["remaining"],
+    )
+
+
+@bp.post("/simulate")
+def simulate():
+    scenario = _scenario_param()
+    now = resolve_shift_moment(scenario, "after_five")
+    apply_activity_to_state(
+        session,
+        g.team,
+        minutes=SIMULATED_AFTER_SHIFT_MINUTES,
+        interval_id=DEFAULT_INTERVAL_ID,
+        source="simulated",
+        tab_title="Work tab (Simulated)",
+        moment=now,
+    )
+    session.modified = True
+    return redirect(url_for("shifts.index"))
+
+
+@bp.post("/clock-in")
+def clock_in():
+    scenario = _scenario_param()
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
+    apply_clock_in_to_state(session, g.team, now)
+    session.modified = True
+    return redirect(url_for("shifts.index"))
+
+
+@bp.post("/clock-out")
+def clock_out():
+    scenario = _scenario_param()
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
+    apply_clock_out_to_state(session, g.team, now)
+    session.modified = True
+    return redirect(url_for("shifts.index"))

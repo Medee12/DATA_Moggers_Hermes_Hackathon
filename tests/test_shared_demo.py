@@ -19,6 +19,24 @@ class SharedDemoTests(unittest.TestCase):
         app.config["TESTING"] = False
         self.temp.cleanup()
 
+    def test_simulation_advances_clock_and_preserves_overtime(self):
+        self.client.get("/?scenario=planning")
+        response = self.client.post("/shifts/simulate?scenario=planning", follow_redirects=True)
+        self.assertIn("17:05", response.get_data(as_text=True))
+        self.assertIn("Private in-app reminder", response.get_data(as_text=True))
+        response = self.client.post("/shifts/clock-out?scenario=after_five", follow_redirects=True)
+        self.assertIn("Clocked out at 17:05", response.get_data(as_text=True))
+        self.assertIn("Overtime stays at 5 min", response.get_data(as_text=True))
+        self.assertIn("17:05", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/messages").status_code, 200)
+        with self.client.session_transaction() as state:
+            self.assertEqual(state["demo_phase"], "after_five")
+            self.assertEqual(state["shift_overtime_minutes"], 5)
+        self.client.post("/demo/reset")
+        with self.client.session_transaction() as state:
+            self.assertEqual(state["demo_phase"], "planning")
+            self.assertNotIn("shift_overtime_minutes", state)
+
     def test_selected_clock_follows_navigation_and_reset_clears_state(self):
         overview = self.client.get("/?scenario=after_five")
         self.assertIn("17:05", overview.get_data(as_text=True))
