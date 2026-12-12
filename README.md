@@ -2,9 +2,19 @@
 
 A monochrome workday dashboard for the Hermes Hackathon. An engineer in Cluj can see when colleagues in Berlin and New York are available and how close they are to clock-out. The demo uses fictional schedules and stays on a fixed Wednesday so the judges see the same story at any time of day.
 
-## Run it on Windows
+## Run Golden Hour on your laptop in PyCharm
 
-From the folder containing `app.py`, use PowerShell:
+1. **Open the project.** Install Python 3.10 or later and Git. In PyCharm, choose **Clone Repository** (or **Get from VCS**), paste `https://github.com/Medee12/DATA_Moggers_Hermes_Hackathon.git`, and click **Clone**. If you already have the repo, use **File → Open** and select its folder.
+2. **Get the app code.** Open **View → Tool Windows → Terminal**. In the terminal, run the following once Mede has shared the app branch. If you already see `app.py` on your own feature branch, skip this step.
+
+   ```sh
+   git fetch origin
+   git switch Mede
+   ```
+
+   Check that `app.py` and `requirements.txt` appear in the project folder. If Git cannot find `Mede`, ask the lead for the published app branch.
+
+3. **Start Flask.** On Windows, run these commands in the PyCharm PowerShell terminal:
 
 ```powershell
 python -m venv .venv
@@ -12,15 +22,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [the local dashboard](http://127.0.0.1:5000/) in your browser. Keep the terminal open while using it. Press Ctrl+C to stop. After the first setup, only the last command is needed. If your installation uses the Python launcher, `py -3` also works in place of `python` on the first line. Use Python 3.10 or later.
-
-On macOS or Linux:
+On macOS or Linux, use:
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python app.py
 ```
+
+4. **Open the app.** When Flask prints `Running on http://127.0.0.1:5000`, click [Open Golden Hour](http://127.0.0.1:5000/) on the **same laptop**. Each teammate runs their own copy. `127.0.0.1` is your laptop's local address and `5000` is the port Flask listens on. Keep the terminal open during the demo.
+
+Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last command for your operating system.
 
 ## Try Mede's starter
 
