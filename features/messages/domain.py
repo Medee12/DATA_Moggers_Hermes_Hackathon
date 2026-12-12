@@ -95,6 +95,8 @@ def evaluate_send(
                 "status": "delivered",
                 "urgent": False,
                 "off_work": False,
+                "is_read": False,
+                "inbox_deleted": False,
                 "delivery_note": f"Delivered immediately to {recipient_name}.",
             },
         }
@@ -122,6 +124,8 @@ def resolve_pending_send(pending: dict[str, object], is_urgent: bool) -> dict[st
             "status": "delivered",
             "urgent": True,
             "off_work": True,
+            "is_read": False,
+            "inbox_deleted": False,
             "delivery_note": (
                 f"URGENT (Break-Glass) — delivered immediately to {recipient_name} "
                 f"while clocked off."
@@ -133,6 +137,8 @@ def resolve_pending_send(pending: dict[str, object], is_urgent: bool) -> dict[st
         "status": "held",
         "urgent": False,
         "off_work": True,
+        "is_read": False,
+        "inbox_deleted": False,
         "delivery_note": (
             f"Held out of {recipient_name}'s inbox until they clock in "
             f"({pending['next_window_label']})."

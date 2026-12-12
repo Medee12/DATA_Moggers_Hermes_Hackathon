@@ -78,6 +78,8 @@ class MessageStore:
                     delivery_note TEXT NOT NULL,
                     digest_batch_id TEXT NOT NULL DEFAULT '',
                     released_at TEXT NOT NULL DEFAULT '',
+                    is_read INTEGER NOT NULL DEFAULT 0,
+                    inbox_deleted INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL
                 );
                 """
@@ -111,6 +113,8 @@ class MessageStore:
         for col_name, col_def in (
             ("digest_batch_id", "TEXT NOT NULL DEFAULT ''"),
             ("released_at", "TEXT NOT NULL DEFAULT ''"),
+            ("is_read", "INTEGER NOT NULL DEFAULT 0"),
+            ("inbox_deleted", "INTEGER NOT NULL DEFAULT 0"),
         ):
             if col_name not in msg_cols:
                 conn.execute(f"ALTER TABLE messages ADD COLUMN {col_name} {col_def}")
@@ -315,8 +319,8 @@ class MessageStore:
                     id, sender_key, sender_name, recipient_key, recipient_name,
                     recipient_city, body, status, urgent, off_work,
                     next_window_label, next_window_iso, delivery_note,
-                    digest_batch_id, released_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    digest_batch_id, released_at, is_read, inbox_deleted, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     str(msg["id"]),
@@ -334,6 +338,8 @@ class MessageStore:
                     str(msg["delivery_note"]),
                     str(msg.get("digest_batch_id", "")),
                     str(msg.get("released_at", "")),
+                    1 if msg.get("is_read") else 0,
+                    1 if msg.get("inbox_deleted") else 0,
                     now_iso,
                 ),
             )
@@ -368,17 +374,47 @@ class MessageStore:
         return [self._row_to_dict(row) for row in rows]
 
     def list_inbox(self, recipient_key: str) -> list[dict[str, object]]:
-        """Return only delivered and digest messages for the recipient (never held)."""
+        """Return visible delivered and digest messages for the recipient (never held or deleted)."""
         with self._connect() as conn:
             rows = conn.execute(
                 """
                 SELECT * FROM messages
-                WHERE recipient_key = ? AND status IN ('delivered', 'digest')
+                WHERE recipient_key = ? AND status IN ('delivered', 'digest') AND inbox_deleted = 0
                 ORDER BY created_at DESC, rowid DESC
                 """,
                 (recipient_key,),
             ).fetchall()
         return [self._row_to_dict(row) for row in rows]
+
+    def set_message_read(self, message_id: str, recipient_key: str, is_read: bool) -> dict[str, object]:
+        """Mark an inbox message as read or unread for its recipient."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE messages
+                SET is_read = ?
+                WHERE id = ? AND recipient_key = ? AND status IN ('delivered', 'digest') AND inbox_deleted = 0
+                """,
+                (1 if is_read else 0, message_id, recipient_key),
+            )
+            if cur.rowcount == 0:
+                raise ValueError("Message not found in your inbox.")
+            row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
+        return self._row_to_dict(row)
+
+    def delete_inbox_message(self, message_id: str, recipient_key: str) -> None:
+        """Remove a message from the recipient's inbox."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE messages
+                SET inbox_deleted = 1
+                WHERE id = ? AND recipient_key = ? AND status IN ('delivered', 'digest') AND inbox_deleted = 0
+                """,
+                (message_id, recipient_key),
+            )
+            if cur.rowcount == 0:
+                raise ValueError("Message not found in your inbox.")
 
     def list_sent(self, sender_key: str) -> list[dict[str, object]]:
         """Return messages sent by the given user, newest first."""
@@ -437,5 +473,7 @@ class MessageStore:
             "delivery_note": row["delivery_note"],
             "digest_batch_id": row["digest_batch_id"],
             "released_at": row["released_at"],
+            "is_read": bool(row["is_read"]),
+            "inbox_deleted": bool(row["inbox_deleted"]),
             "created_at": row["created_at"],
         }

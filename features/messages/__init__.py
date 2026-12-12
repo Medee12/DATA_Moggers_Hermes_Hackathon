@@ -57,15 +57,8 @@ def _scenario_arg() -> str | None:
     return key if key in SCENARIOS else None
 
 
-def _viewer_arg(valid_keys: set[str]) -> str | None:
-    candidate = request.args.get("as") or request.form.get("as")
-    return candidate if candidate in valid_keys else None
-
-
 def _resolve_viewer(teams_by_key: dict[str, object]) -> str:
-    explicit = _viewer_arg(set(teams_by_key))
-    if explicit:
-        return explicit
+    """Return the strictly enforced key for the currently logged-in user."""
     active_key = g.team.key if getattr(g, "team", None) else "cluj"
     if active_key in teams_by_key:
         return active_key
@@ -115,11 +108,12 @@ def _build_state(store: MessageStore, now: datetime, viewer_key: str) -> dict[st
             "next_window_short": next_window_short,
         })
 
-    # Recipient inbox strictly excludes status='held' messages.
+    # Recipient inbox strictly excludes status='held' and deleted messages.
     inbox = store.list_inbox(viewer_key)
     digest_messages = [m for m in inbox if m["status"] == "digest"]
     delivered_messages = [m for m in inbox if m["status"] == "delivered"]
     sent_messages = store.list_sent(viewer_key)
+    unread_count = sum(1 for m in inbox if not m["is_read"])
 
     viewer_status = next((t for t in team_statuses if t["key"] == viewer_key), team_statuses[0])
 
@@ -129,6 +123,7 @@ def _build_state(store: MessageStore, now: datetime, viewer_key: str) -> dict[st
         "inbox": inbox,
         "digest_messages": digest_messages,
         "delivered_messages": delivered_messages,
+        "unread_count": unread_count,
         "sent": sent_messages,
         "cluj_next_shift": format_local_moment(next_shift_start(HOME, now), HOME),
         "synced_at": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
@@ -276,7 +271,6 @@ def index():
         "messages/index.html",
         state=state,
         viewer_key=viewer_key,
-        explicit_viewer=_viewer_arg(set(teams_by_key)),
         default_sender=default_sender,
         default_recipient=default_recipient,
         pending_prompt=session.get("pending_send"),
@@ -298,8 +292,20 @@ def api_state():
 def api_send():
     now = _resolve_now()
     store = _get_store()
+    teams_by_key = {t.key: t for t in store.get_team_directory()}
+    names = store.get_team_names()
+    viewer_key = _resolve_viewer(teams_by_key)
+
     payload = request.get_json(silent=True) or {}
-    sender_key = str(payload.get("sender", ""))
+    requested_sender = str(payload.get("sender") or "").strip()
+    if requested_sender and requested_sender != viewer_key:
+        viewer_name = names.get(viewer_key, viewer_key.title())
+        return jsonify({
+            "ok": False,
+            "error": f"You can only send messages as {viewer_name}.",
+        }), 403
+
+    sender_key = viewer_key
     recipient_key = str(payload.get("recipient", ""))
     body = str(payload.get("body", ""))
     decision = payload.get("decision")
@@ -311,14 +317,51 @@ def api_send():
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
 
-    teams_by_key = {t.key: t for t in store.get_team_directory()}
-    viewer_key = str(payload.get("as") or "")
-    if viewer_key not in teams_by_key:
-        viewer_key = _resolve_viewer(teams_by_key)
-
     return jsonify({
         "ok": True,
         **result,
+        "state": _build_state(store, now, viewer_key),
+    })
+
+
+@bp.post("/api/inbox/<message_id>/read")
+def api_set_read(message_id: str):
+    now = _resolve_now()
+    store = _get_store()
+    teams_by_key = {t.key: t for t in store.get_team_directory()}
+    viewer_key = _resolve_viewer(teams_by_key)
+    payload = request.get_json(silent=True) or {}
+    is_read = bool(payload.get("is_read", True))
+
+    try:
+        updated = store.set_message_read(message_id, viewer_key, is_read=is_read)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+
+    notice = "Marked message as read." if is_read else "Marked message as unread."
+    return jsonify({
+        "ok": True,
+        "message": updated,
+        "notice": notice,
+        "state": _build_state(store, now, viewer_key),
+    })
+
+
+@bp.post("/api/inbox/<message_id>/delete")
+def api_delete_inbox_message(message_id: str):
+    now = _resolve_now()
+    store = _get_store()
+    teams_by_key = {t.key: t for t in store.get_team_directory()}
+    viewer_key = _resolve_viewer(teams_by_key)
+
+    try:
+        store.delete_inbox_message(message_id, viewer_key)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 404
+
+    return jsonify({
+        "ok": True,
+        "notice": "Message deleted from inbox.",
         "state": _build_state(store, now, viewer_key),
     })
 
@@ -337,9 +380,7 @@ def api_availability():
 
     session.modified = True
     teams_by_key = {t.key: t for t in store.get_team_directory()}
-    viewer_key = str(payload.get("as") or "")
-    if viewer_key not in teams_by_key:
-        viewer_key = _resolve_viewer(teams_by_key)
+    viewer_key = _resolve_viewer(teams_by_key)
 
     return jsonify({
         "ok": True,
@@ -358,11 +399,8 @@ def api_reset():
     session.pop("demo_phase", None)
     session.modified = True
 
-    payload = request.get_json(silent=True) or {}
     teams_by_key = {t.key: t for t in store.get_team_directory()}
-    viewer_key = str(payload.get("as") or "")
-    if viewer_key not in teams_by_key:
-        viewer_key = _resolve_viewer(teams_by_key)
+    viewer_key = _resolve_viewer(teams_by_key)
 
     return jsonify({
         "ok": True,
@@ -375,7 +413,6 @@ def api_reset():
 def toggle_availability():
     now = _resolve_now()
     store = _get_store()
-    teams_by_key = {t.key: t for t in store.get_team_directory()}
     team_key = request.form.get("team_key", "")
 
     try:
@@ -385,13 +422,7 @@ def toggle_availability():
         session["messages_error"] = str(exc)
 
     session.modified = True
-    return redirect(
-        url_for(
-            "messages.index",
-            scenario=_scenario_arg(),
-            **({"as": _viewer_arg(set(teams_by_key))} if _viewer_arg(set(teams_by_key)) else {}),
-        )
-    )
+    return redirect(url_for("messages.index", scenario=_scenario_arg()))
 
 
 @bp.post("/compose")
@@ -399,21 +430,24 @@ def compose():
     now = _resolve_now()
     store = _get_store()
     teams_by_key = {t.key: t for t in store.get_team_directory()}
-    sender_key = request.form.get("sender", "berlin")
-    recipient_key = request.form.get("recipient", "cluj")
+    names = store.get_team_names()
+    viewer_key = _resolve_viewer(teams_by_key)
+    requested_sender = request.form.get("sender", "").strip()
+    if requested_sender and requested_sender != viewer_key:
+        viewer_name = names.get(viewer_key, viewer_key.title())
+        session["messages_error"] = f"You can only send messages as {viewer_name}."
+        session.modified = True
+        return redirect(url_for("messages.index", scenario=_scenario_arg()))
+
+    sender_key = viewer_key
+    recipient_key = request.form.get("recipient", "")
     body = request.form.get("body", "")
 
     try:
         result = _process_send(store, now, sender_key, recipient_key, body, decision=None)
     except ValueError as exc:
         session["messages_error"] = str(exc)
-        return redirect(
-            url_for(
-                "messages.index",
-                scenario=_scenario_arg(),
-                **({"as": _viewer_arg(set(teams_by_key))} if _viewer_arg(set(teams_by_key)) else {}),
-            )
-        )
+        return redirect(url_for("messages.index", scenario=_scenario_arg()))
 
     if result["action"] == "ask_urgency":
         session["pending_send"] = result["pending"]
@@ -421,13 +455,7 @@ def compose():
         session.pop("pending_send", None)
         session["messages_notice"] = result["notice"]
     session.modified = True
-    return redirect(
-        url_for(
-            "messages.index",
-            scenario=_scenario_arg(),
-            **({"as": _viewer_arg(set(teams_by_key))} if _viewer_arg(set(teams_by_key)) else {}),
-        )
-    )
+    return redirect(url_for("messages.index", scenario=_scenario_arg()))
 
 
 @bp.post("/compose/confirm")
@@ -435,12 +463,18 @@ def confirm_compose():
     pending = session.get("pending_send")
     store = _get_store()
     teams_by_key = {t.key: t for t in store.get_team_directory()}
-    viewer = _viewer_arg(set(teams_by_key))
+    names = store.get_team_names()
+    viewer_key = _resolve_viewer(teams_by_key)
     redirect_kwargs = {"scenario": _scenario_arg()}
-    if viewer:
-        redirect_kwargs["as"] = viewer
 
     if not pending:
+        return redirect(url_for("messages.index", **redirect_kwargs))
+
+    if str(pending.get("sender_key", "")) != viewer_key:
+        session.pop("pending_send", None)
+        viewer_name = names.get(viewer_key, viewer_key.title())
+        session["messages_error"] = f"You can only send messages as {viewer_name}."
+        session.modified = True
         return redirect(url_for("messages.index", **redirect_kwargs))
 
     decision = request.form.get("decision", "")
@@ -455,7 +489,7 @@ def confirm_compose():
         result = _process_send(
             store,
             now,
-            str(pending["sender_key"]),
+            viewer_key,
             str(pending["recipient_key"]),
             str(pending["body"]),
             decision=decision,
@@ -470,18 +504,47 @@ def confirm_compose():
     return redirect(url_for("messages.index", **redirect_kwargs))
 
 
+@bp.post("/inbox/<message_id>/read")
+def mark_inbox_read(message_id: str):
+    store = _get_store()
+    teams_by_key = {t.key: t for t in store.get_team_directory()}
+    viewer_key = _resolve_viewer(teams_by_key)
+    raw = (request.form.get("is_read") or "true").strip().lower()
+    is_read = raw in ("1", "true", "yes", "on")
+
+    try:
+        store.set_message_read(message_id, viewer_key, is_read=is_read)
+        session["messages_notice"] = "Marked message as read." if is_read else "Marked message as unread."
+    except ValueError as exc:
+        session["messages_error"] = str(exc)
+
+    session.modified = True
+    return redirect(url_for("messages.index", scenario=_scenario_arg()))
+
+
+@bp.post("/inbox/<message_id>/delete")
+def delete_inbox_message(message_id: str):
+    store = _get_store()
+    teams_by_key = {t.key: t for t in store.get_team_directory()}
+    viewer_key = _resolve_viewer(teams_by_key)
+
+    try:
+        store.delete_inbox_message(message_id, viewer_key)
+        session["messages_notice"] = "Message deleted from inbox."
+    except ValueError as exc:
+        session["messages_error"] = str(exc)
+
+    session.modified = True
+    return redirect(url_for("messages.index", scenario=_scenario_arg()))
+
+
 @bp.post("/reset")
 def reset_demo():
     store = _get_store()
-    teams_by_key = {t.key: t for t in store.get_team_directory()}
     store.reset_messages()
     session.pop("shift_clocked_out", None)
     session.pop("pending_send", None)
     session.pop("demo_phase", None)
     session["messages_notice"] = "Messaging state reset."
     session.modified = True
-    viewer = _viewer_arg(set(teams_by_key))
-    redirect_kwargs = {"scenario": _scenario_arg()}
-    if viewer:
-        redirect_kwargs["as"] = viewer
-    return redirect(url_for("messages.index", **redirect_kwargs))
+    return redirect(url_for("messages.index", scenario=_scenario_arg()))
