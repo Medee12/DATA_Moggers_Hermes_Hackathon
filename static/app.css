@@ -42,6 +42,21 @@ h1, h2, h3 { line-height: 1.15; }
 }
 
 /* Primary navigation */
+.account-menu { display: flex; align-items: center; gap: 10px; font-size: .85rem; }
+.signin-panel { max-width: 580px; margin: 4vh auto; }
+.signin-options { display: grid; gap: 12px; margin-top: 24px; }
+.signin-options button {
+  display: flex;
+  justify-content: space-between;
+  padding: 18px 22px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--rule);
+}
+.signin-options button:hover { background: #ededed; }
+.signin-options small { display: block; color: var(--muted); font-weight: 400; }
+.site-header .header-inner { flex-wrap: wrap; }
 .site-header { background: var(--card); border-bottom: 1px solid var(--rule); }
 .header-inner, .page, .site-footer {
   width: min(var(--content-width), calc(100% - 64px));

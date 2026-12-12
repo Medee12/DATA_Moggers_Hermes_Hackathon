@@ -2,9 +2,9 @@
 
 import secrets
 
-from flask import Flask, render_template, request
+from flask import Flask, g, redirect, render_template, request, session, url_for
 
-from core.demo import SCENARIOS, get_snapshot, make_overview
+from core.demo import SCENARIOS, TEAMS, get_snapshot, make_overview
 from features.handoff import bp as handoff
 from features.messages import bp as messages
 from features.planner import bp as planner
@@ -25,6 +25,9 @@ NAV = (
     ("Handoff", "handoff.index"),
 )
 
+# One fictional account per demo team. The session keeps only the team key.
+DEMO_NAMES = {"cluj": "Ana", "berlin": "Luca", "new_york": "Sam"}
+
 
 def selected_scenario():
     key = request.args.get("scenario", "overlap")
@@ -36,10 +39,38 @@ def shared_ui():
     return {"nav": NAV, "scenario": selected_scenario(), "scenarios": SCENARIOS}
 
 
+@app.before_request
+def load_demo_account():
+    key = session.get("account")
+    g.team = next((team for team in TEAMS if team.key == key), None)
+    g.first_name = DEMO_NAMES.get(key)
+    if g.team is None and request.endpoint not in (None, "login", "static"):
+        return redirect(url_for("login", scenario=selected_scenario()))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        key = request.form.get("account", "")
+        if key not in DEMO_NAMES:
+            return render_template("login.html", teams=TEAMS, names=DEMO_NAMES,
+                                   error="Choose one of the three demo accounts."), 400
+        session.clear()
+        session["account"] = key
+        return redirect(url_for("overview", scenario=selected_scenario()))
+    return render_template("login.html", teams=TEAMS, names=DEMO_NAMES)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login", scenario=selected_scenario()))
+
+
 @app.get("/")
 def overview():
     now = get_snapshot(selected_scenario())
-    return render_template("overview.html", view=make_overview(now))
+    return render_template("overview.html", view=make_overview(now, g.team))
 
 
 if __name__ == "__main__":

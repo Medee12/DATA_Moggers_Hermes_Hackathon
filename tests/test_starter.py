@@ -27,6 +27,26 @@ class SharedTimeTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        self.client.post("/login", data={"account": "cluj"})
+
+    def test_select_accounts_and_sign_out(self):
+        guest = app.test_client()
+        for path in ("/", "/shifts", "/planner", "/messages", "/handoff"):
+            self.assertEqual(guest.get(path).status_code, 302)
+        self.assertIn(b"Choose a demo account", guest.get("/login").data)
+        self.assertEqual(guest.post("/login", data={"account": "unknown"}).status_code, 400)
+        for key, city, clock, window, remaining in (
+            ("cluj", "Cluj-Napoca", "16:30", "16:00–17:00", 30),
+            ("berlin", "Berlin", "15:30", "15:00–16:00", 90),
+            ("new_york", "New York", "09:30", "09:00–10:00", 450),
+        ):
+            page = guest.post("/login", data={"account": key}, follow_redirects=True)
+            self.assertIn(f'Timeline in {city} time. The vertical line marks {clock}', page.get_data(as_text=True))
+            self.assertIn(window.encode(), page.data)
+            self.assertIn(f"{remaining} minutes until".encode(), page.data)
+            self.assertIn(f"<strong>{remaining} min</strong>".encode(), guest.get("/shifts").data)
+            guest.post("/logout")
+            self.assertEqual(guest.get("/").status_code, 302)
 
     def test_every_registered_page_preserves_the_snapshot(self):
         for path in ("/", "/shifts", "/planner", "/messages", "/handoff"):

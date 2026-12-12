@@ -22,8 +22,8 @@ TEAMS = (
 HOME = TEAMS[0]
 SCENARIOS = {
     "overlap": "During golden hour",
-    "closing": "Five minutes to clock-out",
-    "overtime": "Twenty minutes after shift",
+    "closing": "Cluj · Five minutes to clock-out",
+    "overtime": "Cluj · Twenty minutes after shift",
 }
 _SNAPSHOTS = {
     "overlap": datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc),
@@ -52,9 +52,9 @@ def shared_window(windows):
     return (start, end) if start < end else None
 
 
-def make_overview(now):
-    """Project three local schedules onto one 24-hour Cluj timeline."""
-    home_zone = ZoneInfo(HOME.zone)
+def make_overview(now, home=HOME):
+    """Project the team schedules onto the selected account's local day."""
+    home_zone = ZoneInfo(home.zone)
     home_now = now.astimezone(home_zone)
     midnight = datetime.combine(home_now.date(), time.min, home_zone)
     next_midnight = midnight + timedelta(days=1)
@@ -79,7 +79,8 @@ def make_overview(now):
             "on_shift": start <= now < end,
         })
 
-    minutes_to_end = int((windows[0][1] - now).total_seconds() // 60)
+    _, shift_end = local_shift(home, now)
+    minutes_to_end = int((shift_end - now).total_seconds() // 60)
     return {
         "date": home_now.strftime("%A, %d %B %Y"),
         "home_clock": home_now.strftime("%H:%M"),
