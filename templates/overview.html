@@ -49,11 +49,12 @@
         <h2 id="shift-heading">Simulated time</h2>
         <div class="big-time">{{ view.home_clock }}</div>
       </div>
-      {% endif %}
+      {% else %}
       <div>
-        <h2 {% if scenario == 'real' %}id="shift-heading"{% endif %}>Real local time</h2>
+        <h2 id="shift-heading">Real local time</h2>
         <div class="big-time live-clock" data-timezone="{{ g.team.zone }}">{{ live_time }}</div>
       </div>
+      {% endif %}
     </div>
     {% if view.minutes_to_start > 0 %}
       <p>{{ view.minutes_to_start }} minutes until your scheduled shift starts at 09:00.</p>
