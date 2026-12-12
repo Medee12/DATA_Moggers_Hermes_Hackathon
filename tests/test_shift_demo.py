@@ -42,7 +42,7 @@ class ShiftDomainTests(unittest.TestCase):
         self.assertEqual(sum(first["breakdown"].values()), 5)
         self.assertEqual(first["breakdown"], {"work_apps": 2, "message_windows": 1, "browser_tabs": 2})
         self.assertEqual(state[SESSION_OVERTIME_MINUTES], 0)
-        self.assertEqual(state[SESSION_DEMO_PHASE], "after_five")
+        self.assertNotIn(SESSION_DEMO_PHASE, state)
 
         # Repeating the same 17:00-17:05 simulation does not double-count or replay.
         second = apply_activity_to_state(state, HOME, moment=after_five)
@@ -88,7 +88,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_switch_profiles_and_release_held_message_on_clock_in(self):
-        self.client.post("/shifts/simulate?scenario=planning")
+        self.client.post("/shifts/simulate?scenario=after_five")
         self.client.post("/shifts/clock-out?scenario=after_five")
         self.client.post("/logout")
         self.client.post("/login", data={"account": "berlin"})
@@ -112,7 +112,7 @@ class ShiftRoutesTests(unittest.TestCase):
 
     def test_real_time_hides_simulation_but_keeps_clock_out(self):
         page = self.client.get("/shifts?scenario=real")
-        self.assertNotIn(b">Simulate 5 minutes in a work tab after shift</button>", page.data)
+        self.assertNotIn(b">Simulate work until selected time</button>", page.data)
         self.assertIn(b">Clock out</button>", page.data)
         self.assertEqual(self.client.post("/shifts/simulate?scenario=real").status_code, 400)
 
@@ -121,7 +121,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(initial.status_code, 200)
         self.assertIn(b"Clocked in", initial.data)
         self.assertNotIn(b">Clock in</button>", initial.data)
-        self.assertIn(b">Simulate 5 minutes in a work tab after shift</button>", initial.data)
+        self.assertNotIn(b">Simulate work until selected time</button>", initial.data)
         self.assertIn(b">Clock out</button>", initial.data)
         self.assertIn(b"0 min until you clock out", initial.data)
         self.assertIn(b"Work apps", initial.data)
@@ -131,12 +131,12 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertIn(b"Next: Messages", initial.data)
 
         # POST then redirect shows the private reminder once.
-        sim_resp = self.client.post("/shifts/simulate")
+        sim_resp = self.client.post("/shifts/simulate?scenario=after_five")
         self.assertEqual(sim_resp.status_code, 302)
         after_sim = self.client.get(sim_resp.headers["Location"])
         self.assertEqual(after_sim.status_code, 200)
         self.assertIn(b"Private in-app reminder", after_sim.data)
-        self.assertNotIn(b">Simulate 5 minutes in a work tab after shift</button>", after_sim.data)
+        self.assertNotIn(b">Simulate work until selected time</button>", after_sim.data)
         self.assertIn(b"<strong>5 min</strong>", after_sim.data)
 
         # Refreshing / revisiting does not replay the reminder.
@@ -150,7 +150,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(clock_resp.status_code, 200)
         self.assertIn(b"Clocked out at 17:05", clock_resp.data)
         self.assertIn(b">Clock in</button>", clock_resp.data)
-        self.assertNotIn(b">Simulate 5 minutes in a work tab after shift</button>", clock_resp.data)
+        self.assertNotIn(b">Simulate work until selected time</button>", clock_resp.data)
         self.assertNotIn(b">Clock out</button>", clock_resp.data)
         self.assertIn(b"Recorded at clock-out", clock_resp.data)
         store = MessageStore(self.db_path)
@@ -186,7 +186,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(clock_in_resp.status_code, 200)
         self.assertIn(b"Clocked in since", clock_in_resp.data)
         self.assertNotIn(b">Clock in</button>", clock_in_resp.data)
-        self.assertIn(b">Simulate 5 minutes in a work tab after shift</button>", clock_in_resp.data)
+        self.assertIn(b">Simulate work until selected time</button>", clock_in_resp.data)
         self.assertIn(b">Clock out</button>", clock_in_resp.data)
         self.assertIn(b"0 min until you clock out", clock_in_resp.data)
         self.assertFalse(store.is_clocked_off("cluj"))

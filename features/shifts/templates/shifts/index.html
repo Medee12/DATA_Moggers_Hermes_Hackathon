@@ -70,7 +70,7 @@
     <div>
       <div class="eyebrow">{{ item.label }}</div>
       <strong>{{ item.minutes }} min</strong>
-      <p class="meta-line">{{ 'Simulated after shift' if item.minutes > 0 else 'Idle after 17:00' }}</p>
+      <p class="meta-line">{{ 'Simulated after shift' if item.minutes > 0 else 'No activity recorded' }}</p>
     </div>
     {% endfor %}
   </div>
@@ -81,9 +81,9 @@
       <button type="submit">Clock in</button>
     </form>
     {% else %}
-      {% if scenario != "real" and view.active_minutes == 0 %}
+      {% if scenario != "real" and view.active_minutes == 0 and view.now > end %}
     <form method="post" action="{{ url_for('shifts.simulate', scenario=scenario) }}">
-      <button type="submit">Simulate 5 minutes in a work tab after shift</button>
+      <button type="submit">Simulate work until selected time</button>
     </form>
       {% endif %}
     <form method="post" action="{{ url_for('shifts.clock_out', scenario=scenario) }}">
@@ -97,7 +97,7 @@
   {% elif view.reminder_fired and not view.reminder_now %}
     <p class="meta-line" style="margin-top: 14px;">Wrap-up reminder already delivered for this shift (not replayed on refresh).</p>
   {% elif scenario != "real" %}
-    <p class="meta-line" style="margin-top: 14px;">Simulate five minutes in a work tab after 17:00 to trigger one private reminder, then clock out to record overtime.</p>
+    <p class="meta-line" style="margin-top: 14px;">Choose a demo time after your scheduled shift in Overview, then simulate work until that time.</p>
   {% endif %}
 </section>
 {% endblock %}

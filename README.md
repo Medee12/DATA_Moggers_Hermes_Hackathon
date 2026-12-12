@@ -41,7 +41,7 @@ Press **Ctrl+C** in the terminal to stop Flask. Next time, run only the last com
 
 1. Choose **Continue as Ana**. Use **Reset demo** and confirm to start at 15:55 on Wednesday, 9 December 2026. Reset clears demo messages, shift activity and calendar changes while keeping the selected profile.
 2. Open **Team planner**. With the three default employees, a 30-minute slot starts at 16:00 in Cluj, 15:00 in Berlin and 09:00 in New York. Add Ana's focus block to move it to 16:30 in Cluj. The planner also has sample calendars, holidays and optional file uploads.
-3. Open **My shift** and click **Simulate 5 minutes in a work tab after shift**. The app advances to 17:05, displays a reminder and shows five simulated minutes. Click **Clock out** to record five minutes of overtime.
+3. On **Overview**, select **Cluj · Five minutes after shift** and click **Update time**. Open **My shift** and click **Simulate work until selected time**. Ana sees a reminder and five simulated minutes. Click **Clock out** to record five minutes of overtime.
 4. Open **Messages** to send messages between fictional profiles. The screen offers an urgent option for a recipient who is off duty and holds standard messages for a morning digest. The connection between shift clock-in/out and the digest still needs an end-to-end check.
 5. Open **Handoff** to see a fictional case and next action. The daily report is still being developed.
 

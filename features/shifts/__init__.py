@@ -1,11 +1,11 @@
 from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
 
+from core.demo import local_shift
 from features.messages import _get_store
 from features.shifts.domain import (
     DEFAULT_INTERVAL_ID,
     SESSION_DEMO_PHASE,
     SESSION_CLOCKED_OUT,
-    SIMULATED_AFTER_SHIFT_MINUTES,
     apply_activity_to_state,
     apply_clock_in_to_state,
     apply_clock_out_to_state,
@@ -50,12 +50,18 @@ def index():
 def simulate():
     if session.get(SESSION_DEMO_PHASE) == "real":
         abort(400, description="Choose demo time to simulate after-shift activity.")
+    if _get_store().is_clocked_off(g.team.key):
+        abort(400, description="Clock in before simulating work.")
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, "after_five")
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
+    _, shift_end = local_shift(g.team, now)
+    minutes = max(0, int((now - shift_end).total_seconds() // 60))
+    if minutes == 0:
+        abort(400, description="Choose a demo time after your scheduled shift.")
     apply_activity_to_state(
         session,
         g.team,
-        minutes=SIMULATED_AFTER_SHIFT_MINUTES,
+        minutes=minutes,
         interval_id=DEFAULT_INTERVAL_ID,
         source="simulated",
         tab_title="Work tab (Simulated)",

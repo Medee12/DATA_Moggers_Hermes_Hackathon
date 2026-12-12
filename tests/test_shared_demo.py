@@ -37,6 +37,29 @@ class SharedDemoTests(unittest.TestCase):
                 self.assertIn("<strong>" + clock + "</strong>", shift)
                 self.assertIn(label, shift)
 
+    def test_work_simulation_uses_selected_time_and_employee_timezone(self):
+        self.client.post("/logout")
+        self.client.post("/login", data={"account": "berlin"})
+        self.client.get("/?scenario=overtime")
+        page = self.client.get("/shifts?scenario=overtime").get_data(as_text=True)
+        self.assertIn("<strong>16:20</strong>", page)
+        self.assertNotIn(">Simulate work until selected time</button>", page)
+        self.assertEqual(self.client.post("/shifts/simulate?scenario=overtime").status_code, 400)
+        with self.client.session_transaction() as state:
+            self.assertEqual(state["demo_phase"], "overtime")
+
+        self.client.post("/logout")
+        self.client.post("/login", data={"account": "cluj"})
+        self.client.get("/?scenario=overtime")
+        page = self.client.post("/shifts/simulate?scenario=overtime", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("<strong>17:20</strong>", page)
+        self.assertIn("<strong>20 min</strong>", page)
+        self.assertIn("Private in-app reminder", page)
+        self.assertIn("17:20", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/messages").status_code, 200)
+        page = self.client.post("/shifts/clock-out?scenario=overtime", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("Overtime stays at 20 min", page)
+
     def test_real_time_mode_is_shared_and_demo_mode_can_be_restored(self):
         page = self.client.get("/?scenario=real").get_data(as_text=True)
         self.assertIn("Real-time workday", page)
@@ -51,12 +74,12 @@ class SharedDemoTests(unittest.TestCase):
         page = self.client.get("/?scenario=planning").get_data(as_text=True)
         self.assertIn("Simulated workday", page)
         self.assertIn("15:55", page)
-        response = self.client.post("/shifts/simulate?scenario=planning", follow_redirects=True)
+        response = self.client.post("/shifts/simulate?scenario=after_five", follow_redirects=True)
         self.assertIn("17:05", response.get_data(as_text=True))
 
     def test_simulation_advances_clock_and_preserves_overtime(self):
         self.client.get("/?scenario=planning")
-        response = self.client.post("/shifts/simulate?scenario=planning", follow_redirects=True)
+        response = self.client.post("/shifts/simulate?scenario=after_five", follow_redirects=True)
         self.assertIn("17:05", response.get_data(as_text=True))
         self.assertIn("Private in-app reminder", response.get_data(as_text=True))
         response = self.client.post("/shifts/clock-out?scenario=after_five", follow_redirects=True)

@@ -208,7 +208,6 @@ def apply_activity_to_state(
         state[SESSION_ACTIVITY_BREAKDOWN] = breakdown
         state[SESSION_ACTIVITY_SOURCE] = interval.source
         state[SESSION_ACTIVITY_TAB] = interval.tab_title
-        state[SESSION_DEMO_PHASE] = "after_five"
     else:
         state.setdefault(SESSION_ACTIVE_MINUTES, active_minutes)
         state.setdefault(SESSION_ACTIVITY_BREAKDOWN, breakdown)
