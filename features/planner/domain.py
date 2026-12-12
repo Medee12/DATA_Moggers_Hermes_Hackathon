@@ -279,6 +279,10 @@ class LocalCalendarEvent:
     end: datetime
     enabled: bool
     is_all_day: bool = False
+    description: str = ""
+    created_by: str = ""
+    meeting_group_id: str = ""
+    is_ana_focus: bool = False
 
     @property
     def time_label(self) -> str:
@@ -496,6 +500,10 @@ def plan_meeting_from_calendars(
                     end=ev_end,
                     enabled=effective_enabled,
                     is_all_day=is_all_day,
+                    description=ev.description,
+                    created_by=ev.created_by,
+                    meeting_group_id=ev.meeting_group_id,
+                    is_ana_focus=is_ana_focus,
                 )
             )
         day_summaries.append(

@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import tempfile
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -85,6 +86,9 @@ class CalendarEvent:
     end_utc: datetime
     kind: str = "meeting"
     enabled: bool = True
+    description: str = ""
+    created_by: str = ""
+    meeting_group_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,7 @@ class ParsedEvent:
     end_utc: datetime
     kind: str = "meeting"
     enabled: bool = True
+    description: str = ""
 
 
 @dataclass(frozen=True)
@@ -216,8 +221,9 @@ def _seed_into_connection(conn: sqlite3.Connection) -> None:
             conn.execute(
                 """
                 INSERT INTO calendar_events (
-                    calendar_id, title, start_utc, end_utc, kind, enabled
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    calendar_id, title, start_utc, end_utc, kind, enabled,
+                    description, created_by, meeting_group_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, '', '')
                 """,
                 (
                     cal_id,
@@ -226,6 +232,7 @@ def _seed_into_connection(conn: sqlite3.Connection) -> None:
                     end_utc.isoformat(),
                     ev.get("kind", "meeting"),
                     1 if ev.get("enabled", True) else 0,
+                    str(ev.get("description", "")).strip(),
                 ),
             )
 
@@ -256,10 +263,29 @@ def init_db(db_path: str | Path | None = None) -> None:
                 end_utc TEXT NOT NULL,
                 kind TEXT NOT NULL DEFAULT 'meeting',
                 enabled INTEGER NOT NULL DEFAULT 1,
+                description TEXT NOT NULL DEFAULT '',
+                created_by TEXT NOT NULL DEFAULT '',
+                meeting_group_id TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY (calendar_id) REFERENCES calendars (id) ON DELETE CASCADE
             );
             """
         )
+        existing_cols = {
+            str(row["name"])
+            for row in conn.execute("PRAGMA table_info(calendar_events)").fetchall()
+        }
+        if "description" not in existing_cols:
+            conn.execute(
+                "ALTER TABLE calendar_events ADD COLUMN description TEXT NOT NULL DEFAULT ''"
+            )
+        if "created_by" not in existing_cols:
+            conn.execute(
+                "ALTER TABLE calendar_events ADD COLUMN created_by TEXT NOT NULL DEFAULT ''"
+            )
+        if "meeting_group_id" not in existing_cols:
+            conn.execute(
+                "ALTER TABLE calendar_events ADD COLUMN meeting_group_id TEXT NOT NULL DEFAULT ''"
+            )
         count = conn.execute("SELECT COUNT(*) FROM calendars").fetchone()[0]
         if count == 0:
             _seed_into_connection(conn)
@@ -275,6 +301,7 @@ def reset_db(db_path: str | Path | None = None) -> None:
 
 
 def _row_to_event(row: sqlite3.Row) -> CalendarEvent:
+    keys = set(row.keys())
     return CalendarEvent(
         id=int(row["id"]),
         calendar_id=int(row["calendar_id"]),
@@ -283,6 +310,9 @@ def _row_to_event(row: sqlite3.Row) -> CalendarEvent:
         end_utc=datetime.fromisoformat(row["end_utc"]).astimezone(timezone.utc),
         kind=str(row["kind"]),
         enabled=bool(row["enabled"]),
+        description=str(row["description"]) if "description" in keys else "",
+        created_by=str(row["created_by"]) if "created_by" in keys else "",
+        meeting_group_id=str(row["meeting_group_id"]) if "meeting_group_id" in keys else "",
     )
 
 
@@ -408,8 +438,9 @@ def upsert_calendar(
             conn.execute(
                 """
                 INSERT INTO calendar_events (
-                    calendar_id, title, start_utc, end_utc, kind, enabled
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    calendar_id, title, start_utc, end_utc, kind, enabled,
+                    description, created_by, meeting_group_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, '', '')
                 """,
                 (
                     cal_id,
@@ -418,6 +449,7 @@ def upsert_calendar(
                     ev.end_utc.isoformat(),
                     ev.kind,
                     1 if ev.enabled else 0,
+                    ev.description,
                 ),
             )
             inserted += 1
@@ -427,6 +459,18 @@ def upsert_calendar(
     return profile, inserted
 
 
+def _find_overlap_in_profile(
+    profile: CalendarProfile,
+    start_utc: datetime,
+    end_utc: datetime,
+) -> CalendarEvent | None:
+    """Return the first enabled event on `profile` overlapping [start_utc, end_utc)."""
+    for ev in profile.events:
+        if ev.enabled and ev.start_utc < end_utc and ev.end_utc > start_utc:
+            return ev
+    return None
+
+
 def add_event_to_calendar(
     person_key: str,
     *,
@@ -434,6 +478,8 @@ def add_event_to_calendar(
     start_local: str,
     end_local: str,
     kind: str = "meeting",
+    description: str = "",
+    created_by: str = "",
     db_path: str | Path | None = None,
 ) -> CalendarEvent:
     """Add one busy event or holiday to an existing calendar using its local time zone."""
@@ -445,19 +491,140 @@ def add_event_to_calendar(
     end_utc = _parse_iso_datetime(end_local, zone)
     if end_utc <= start_utc:
         raise ValueError("Event end time must be after start time.")
+    if kind == "meeting":
+        conflict = _find_overlap_in_profile(profile, start_utc, end_utc)
+        if conflict is not None:
+            raise ValueError(
+                f"Cannot double-book {profile.name}: overlaps with '{conflict.title}'."
+            )
     clean_title = title.strip() or "Busy"
+    clean_description = description.strip()
     with _connect(db_path) as conn:
         cur = conn.execute(
             """
-            INSERT INTO calendar_events (calendar_id, title, start_utc, end_utc, kind, enabled)
-            VALUES (?, ?, ?, ?, ?, 1)
+            INSERT INTO calendar_events (
+                calendar_id, title, start_utc, end_utc, kind, enabled,
+                description, created_by, meeting_group_id
+            )
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?, '')
             """,
-            (profile.id, clean_title, start_utc.isoformat(), end_utc.isoformat(), kind),
+            (
+                profile.id,
+                clean_title,
+                start_utc.isoformat(),
+                end_utc.isoformat(),
+                kind,
+                clean_description,
+                created_by.strip(),
+            ),
         )
         row = conn.execute(
             "SELECT * FROM calendar_events WHERE id = ?", (cur.lastrowid,)
         ).fetchone()
     return _row_to_event(row)
+
+
+def schedule_meeting(
+    person_keys: list[str] | tuple[str, ...],
+    *,
+    title: str,
+    description: str = "",
+    start_utc: datetime,
+    end_utc: datetime,
+    created_by: str,
+    blocked_intervals_by_person: dict[str, tuple[tuple[datetime, datetime], str]] | None = None,
+    db_path: str | Path | None = None,
+) -> tuple[str, list[CalendarProfile]]:
+    """Atomically book a meeting onto all selected calendars if every calendar is free."""
+    init_db(db_path)
+    clean_title = title.strip()
+    if not clean_title:
+        raise ValueError("Please enter a meeting title so participants know what it is about.")
+    if start_utc.tzinfo is None or end_utc.tzinfo is None:
+        raise ValueError("Meeting start and end times must be timezone-aware.")
+    utc_start = start_utc.astimezone(timezone.utc)
+    utc_end = end_utc.astimezone(timezone.utc)
+    if utc_end <= utc_start:
+        raise ValueError("Meeting end time must be after start time.")
+
+    unique_keys: list[str] = []
+    for key in person_keys:
+        if key not in unique_keys:
+            unique_keys.append(key)
+    if not unique_keys:
+        raise ValueError("Select at least one participant to schedule a meeting.")
+
+    all_profiles = {cal.person_key: cal for cal in list_calendars(db_path)}
+    target_profiles: list[CalendarProfile] = []
+    for key in unique_keys:
+        profile = all_profiles.get(key)
+        if profile is None:
+            raise ValueError(f"Calendar not found: {key!r}")
+        target_profiles.append(profile)
+
+    conflicts: list[str] = []
+    extra_blocks = blocked_intervals_by_person or {}
+    for profile in target_profiles:
+        conflict = _find_overlap_in_profile(profile, utc_start, utc_end)
+        if conflict is not None:
+            conflicts.append(f"{profile.name} ('{conflict.title}')")
+            continue
+        if profile.person_key in extra_blocks:
+            (blk_start, blk_end), blk_label = extra_blocks[profile.person_key]
+            if blk_start.astimezone(timezone.utc) < utc_end and blk_end.astimezone(timezone.utc) > utc_start:
+                conflicts.append(f"{profile.name} ('{blk_label}')")
+
+    if conflicts:
+        joined = ", ".join(conflicts)
+        raise ValueError(
+            f"Cannot schedule two meetings in the same time slot — conflict for {joined}."
+        )
+
+    group_id = uuid.uuid4().hex
+    clean_description = description.strip()
+    with _connect(db_path) as conn:
+        for profile in target_profiles:
+            conn.execute(
+                """
+                INSERT INTO calendar_events (
+                    calendar_id, title, start_utc, end_utc, kind, enabled,
+                    description, created_by, meeting_group_id
+                )
+                VALUES (?, ?, ?, ?, 'meeting', 1, ?, ?, ?)
+                """,
+                (
+                    profile.id,
+                    clean_title,
+                    utc_start.isoformat(),
+                    utc_end.isoformat(),
+                    clean_description,
+                    created_by.strip(),
+                    group_id,
+                ),
+            )
+
+    return group_id, target_profiles
+
+
+def get_event_with_owner(
+    event_id: int,
+    db_path: str | Path | None = None,
+) -> tuple[CalendarEvent, str, str] | None:
+    """Return `(event, owner_person_key, owner_name)` or `None` if not found."""
+    init_db(db_path)
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT e.*, c.person_key AS owner_person_key, c.name AS owner_name
+            FROM calendar_events e
+            JOIN calendars c ON c.id = e.calendar_id
+            WHERE e.id = ?
+            """,
+            (int(event_id),),
+        ).fetchone()
+    if row is None:
+        return None
+    return _row_to_event(row), str(row["owner_person_key"]), str(row["owner_name"])
 
 
 def delete_calendar(person_key: str, db_path: str | Path | None = None) -> bool:
@@ -477,6 +644,19 @@ def delete_event(event_id: int, db_path: str | Path | None = None) -> bool:
     with _connect(db_path) as conn:
         cur = conn.execute("DELETE FROM calendar_events WHERE id = ?", (int(event_id),))
         return cur.rowcount > 0
+
+
+def delete_meeting_group(meeting_group_id: str, db_path: str | Path | None = None) -> int:
+    """Cancel all copies of a booked meeting across participant calendars."""
+    if not meeting_group_id:
+        return 0
+    init_db(db_path)
+    with _connect(db_path) as conn:
+        cur = conn.execute(
+            "DELETE FROM calendar_events WHERE meeting_group_id = ?",
+            (meeting_group_id,),
+        )
+        return int(cur.rowcount)
 
 
 def _unfold_ics_lines(content: str) -> list[str]:
@@ -578,12 +758,19 @@ def parse_ics_calendar(content: str, *, default_timezone: str = "UTC") -> Parsed
                     end_utc = start_utc + timedelta(days=1)
                 if end_utc > start_utc:
                     summary = _unescape_ics_text(current.get("SUMMARY", ("Busy", {}))[0]) or "Busy"
+                    description = _unescape_ics_text(current.get("DESCRIPTION", ("", {}))[0])
                     categories = current.get("CATEGORIES", ("", {}))[0]
                     kind = _infer_kind(summary, categories)
                     if is_all_day and kind == "meeting":
                         kind = "holiday"
                     parsed_events.append(
-                        ParsedEvent(title=summary, start_utc=start_utc, end_utc=end_utc, kind=kind)
+                        ParsedEvent(
+                            title=summary,
+                            start_utc=start_utc,
+                            end_utc=end_utc,
+                            kind=kind,
+                            description=description,
+                        )
                     )
             continue
         if not in_event or ":" not in line:
@@ -656,8 +843,16 @@ def parse_json_calendar(content: str, *, default_timezone: str = "UTC") -> Parse
             continue
         kind = str(item.get("kind") or default_kind).lower()
         enabled = bool(item.get("enabled", True))
+        description = str(item.get("description") or "").strip()
         parsed_events.append(
-            ParsedEvent(title=title, start_utc=start_utc, end_utc=end_utc, kind=kind, enabled=enabled)
+            ParsedEvent(
+                title=title,
+                start_utc=start_utc,
+                end_utc=end_utc,
+                kind=kind,
+                enabled=enabled,
+                description=description,
+            )
         )
 
     return ParsedCalendarPayload(

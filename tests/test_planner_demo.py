@@ -2,6 +2,7 @@
 
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -12,6 +13,8 @@ from app import app
 from core.demo import TEAMS, Team
 from features.planner.calendar_db import (
     SAMPLE_DIR,
+    add_event_to_calendar,
+    get_calendar,
     import_calendar_file,
     import_sample_calendar,
     init_db,
@@ -19,6 +22,7 @@ from features.planner.calendar_db import (
     parse_ics_calendar,
     parse_json_calendar,
     reset_db,
+    schedule_meeting,
 )
 from features.planner.domain import (
     DEMO_GUIDED_START,
@@ -281,6 +285,88 @@ class MockCalendarDbTests(unittest.TestCase):
         cluj_ranges = [opt.slot_for("cluj").time_range for opt in result.available_slots]
         self.assertNotIn("10:30–11:00", cluj_ranges)
 
+    def test_schedule_meeting_adds_to_all_calendars_and_prevents_double_booking(self):
+        start_utc = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
+        end_utc = datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc)
+
+        group_id, booked = schedule_meeting(
+            ["cluj", "berlin", "new_york"],
+            title="Release handoff",
+            description="Review staging checklist and rollback plan.",
+            start_utc=start_utc,
+            end_utc=end_utc,
+            created_by="cluj",
+            db_path=self.db_path,
+        )
+        self.assertTrue(group_id)
+        self.assertEqual([p.person_key for p in booked], ["cluj", "berlin", "new_york"])
+
+        for key in ("cluj", "berlin", "new_york"):
+            cal = get_calendar(key, self.db_path)
+            matching = [ev for ev in cal.events if ev.title == "Release handoff"]
+            self.assertEqual(len(matching), 1)
+            self.assertEqual(matching[0].description, "Review staging checklist and rollback plan.")
+            self.assertEqual(matching[0].created_by, "cluj")
+            self.assertEqual(matching[0].meeting_group_id, group_id)
+
+        # Attempting to schedule a second meeting in the same slot raises ValueError.
+        with self.assertRaises(ValueError):
+            schedule_meeting(
+                ["cluj", "berlin", "new_york"],
+                title="Conflicting sync",
+                start_utc=start_utc,
+                end_utc=end_utc,
+                created_by="cluj",
+                db_path=self.db_path,
+            )
+
+        # Direct add_event_to_calendar for a meeting also blocks double-booking.
+        with self.assertRaises(ValueError):
+            add_event_to_calendar(
+                "new_york",
+                title="Double booked",
+                start_local="2026-12-09T09:30:00",
+                end_local="2026-12-09T10:00:00",
+                kind="meeting",
+                db_path=self.db_path,
+            )
+
+    def test_init_db_migrates_legacy_calendar_events_table(self):
+        legacy_path = Path(self.tmp_dir.name) / "legacy.db"
+        conn = sqlite3.connect(str(legacy_path))
+        conn.executescript(
+            """
+            CREATE TABLE calendars (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                person_key TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                city TEXT NOT NULL,
+                timezone TEXT NOT NULL,
+                shift_start_hour INTEGER NOT NULL DEFAULT 9,
+                shift_end_hour INTEGER NOT NULL DEFAULT 17,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                source TEXT NOT NULL DEFAULT 'seed',
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE calendar_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                calendar_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                start_utc TEXT NOT NULL,
+                end_utc TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'meeting',
+                enabled INTEGER NOT NULL DEFAULT 1
+            );
+            """
+        )
+        conn.commit()
+        conn.close()
+
+        init_db(legacy_path)
+        calendars = list_calendars(legacy_path)
+        self.assertEqual(len(calendars), 3)
+        self.assertEqual(calendars[0].events[0].description, "")
+
 
 class PlannerPageTests(unittest.TestCase):
     def setUp(self):
@@ -455,6 +541,112 @@ class PlannerPageTests(unittest.TestCase):
         )
         self.assertEqual(del_resp.status_code, 200)
         self.assertIn("16:00–16:30 EET", del_resp.get_data(as_text=True))
+
+    def test_participant_search_selectable_option2_booking_and_no_double_booking(self):
+        page_html = self.client.get("/planner").get_data(as_text=True)
+        # Search bar, selectable radio options for Earliest & Option 2, title + description inputs.
+        self.assertIn('id="participant-search"', page_html)
+        self.assertIn('name="selected_slot"', page_html)
+        self.assertIn("Option 2", page_html)
+        self.assertIn('id="meeting-title"', page_html)
+        self.assertIn('id="meeting-description"', page_html)
+
+        # Book Option 2 (14:30-15:00 UTC = 16:30-17:00 Cluj / 15:30-16:00 Berlin / 09:30-10:00 NY).
+        option2_val = "2026-12-09T14:30:00+00:00|2026-12-09T15:00:00+00:00"
+        book_resp = self.client.post(
+            "/planner/meetings/create",
+            data={
+                "selected_slot": option2_val,
+                "calendars": ["cluj", "berlin", "new_york"],
+                "title": "Q4 Launch Sync",
+                "description": "Finalize rollout steps and owner handoffs.",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(book_resp.status_code, 200)
+        html_after = book_resp.get_data(as_text=True)
+        self.assertIn("Scheduled &#39;Q4 Launch Sync&#39; for Ana, Luca, Sam", html_after)
+        self.assertIn("Finalize rollout steps and owner handoffs.", html_after)
+        # Only 1 open slot remains (Earliest 16:00-16:30 EET), Option 2 is no longer open!
+        self.assertIn("Choose an open 30-minute slot (1)", html_after)
+        self.assertNotIn("<strong>Option 2</strong>", html_after)
+        self.assertNotIn(option2_val, html_after)
+
+        # Attempting to book the same Option 2 slot a second time is rejected.
+        dup_resp = self.client.post(
+            "/planner/meetings/create",
+            data={
+                "selected_slot": option2_val,
+                "calendars": ["cluj", "berlin", "new_york"],
+                "title": "Duplicate Meeting",
+                "description": "Should be blocked",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(dup_resp.status_code, 200)
+        dup_html = dup_resp.get_data(as_text=True)
+        self.assertIn("Cannot schedule two meetings in the same time slot", dup_html)
+        self.assertNotIn("Duplicate Meeting", dup_html)
+
+    def test_cannot_cancel_another_persons_event_from_anas_account(self):
+        # Signed in as Ana (cluj). Fetch Sam's and Ana's event IDs.
+        sam_cal = get_calendar("new_york", self.db_path)
+        ana_cal = get_calendar("cluj", self.db_path)
+        sam_event = sam_cal.events[0]
+        ana_meeting = next(ev for ev in ana_cal.events if ev.kind == "meeting")
+
+        # UI should NOT render a delete form for Sam's event, but SHOULD for Ana's own meeting.
+        html = self.client.get("/planner").get_data(as_text=True)
+        self.assertNotIn(f"/planner/events/{sam_event.id}/delete", html)
+        self.assertIn(f"/planner/events/{ana_meeting.id}/delete", html)
+
+        # Direct POST attempting to cancel Sam's event from Ana's account is blocked.
+        resp = self.client.post(
+            f"/planner/events/{sam_event.id}/delete",
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("You cannot cancel Sam’s event from Ana’s account.", resp.get_data(as_text=True))
+        sam_cal_after = get_calendar("new_york", self.db_path)
+        self.assertIn(sam_event.id, [ev.id for ev in sam_cal_after.events])
+
+        # Ana CAN cancel her own booked meeting (cancelling it for all attendees as organizer).
+        option2_val = "2026-12-09T14:30:00+00:00|2026-12-09T15:00:00+00:00"
+        self.client.post(
+            "/planner/meetings/create",
+            data={
+                "selected_slot": option2_val,
+                "calendars": ["cluj", "berlin", "new_york"],
+                "title": "Team Retro",
+                "description": "Share wins and blockers",
+            },
+        )
+        ana_booked = next(
+            ev for ev in get_calendar("cluj", self.db_path).events if ev.title == "Team Retro"
+        )
+        cancel_resp = self.client.post(
+            f"/planner/events/{ana_booked.id}/delete",
+            follow_redirects=True,
+        )
+        self.assertEqual(cancel_resp.status_code, 200)
+        self.assertIn("Cancelled &#39;Team Retro&#39; for all participants", cancel_resp.get_data(as_text=True))
+        for key in ("cluj", "berlin", "new_york"):
+            self.assertFalse(
+                any(ev.title == "Team Retro" for ev in get_calendar(key, self.db_path).events)
+            )
+
+        # Sign in as Sam -> Sam CAN cancel Sam's own event, CANNOT cancel Ana's.
+        self.client.post("/login", data={"account": "new_york"})
+        sam_html = self.client.get("/planner").get_data(as_text=True)
+        self.assertIn(f"/planner/events/{sam_event.id}/delete", sam_html)
+        self.assertNotIn(f"/planner/events/{ana_meeting.id}/delete", sam_html)
+
+        blocked_sam = self.client.post(
+            f"/planner/events/{ana_meeting.id}/delete",
+            follow_redirects=True,
+        )
+        self.assertIn("You cannot cancel Ana’s event from Sam’s account.", blocked_sam.get_data(as_text=True))
+        self.assertIn(ana_meeting.id, [ev.id for ev in get_calendar("cluj", self.db_path).events])
 
 
 if __name__ == "__main__":

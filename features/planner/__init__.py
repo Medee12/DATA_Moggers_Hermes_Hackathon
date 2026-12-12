@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import (
@@ -22,14 +23,20 @@ from features.planner.calendar_db import (
     add_event_to_calendar,
     delete_calendar,
     delete_event,
+    delete_meeting_group,
+    get_event_with_owner,
     import_calendar_file,
     import_sample_calendar,
     list_calendars,
     reset_db,
+    schedule_meeting,
 )
 from features.planner.domain import (
     ALLOWED_DURATIONS,
+    ANA_TEAM_KEY,
     MEETING_DURATION_MINUTES,
+    PARTICIPANTS,
+    ana_focus_block,
     plan_meeting_from_calendars,
     resolve_search_start,
 )
@@ -104,6 +111,33 @@ def index():
     )
     notice = session.pop("planner_notice", None)
 
+    calendar_names = {cal.person_key: cal.name for cal in all_calendars}
+    slot_options_payload = []
+    for idx, option in enumerate(result.available_slots):
+        opt_primary = option.slot_for(active_team.key) or (
+            option.local_slots[0] if option.local_slots else None
+        )
+        slot_options_payload.append(
+            {
+                "index": idx,
+                "label": "Earliest" if idx == 0 else f"Option {idx + 1}",
+                "value": f"{option.start_utc.isoformat()}|{option.end_utc.isoformat()}",
+                "primary_range": opt_primary.labeled_range if opt_primary else "",
+                "primary_date": opt_primary.local_date if opt_primary else "",
+                "local_slots": [
+                    {
+                        "team_key": loc.team_key,
+                        "participant": loc.participant,
+                        "city": loc.city,
+                        "labeled_range": loc.labeled_range,
+                        "local_date": loc.local_date,
+                        "shift_label": loc.shift_label,
+                    }
+                    for loc in option.local_slots
+                ],
+            }
+        )
+
     return render_template(
         "planner/index.html",
         result=result,
@@ -117,6 +151,8 @@ def index():
         allowed_durations=ALLOWED_DURATIONS,
         common_timezones=COMMON_TIMEZONES,
         sample_catalog=SAMPLE_CATALOG,
+        calendar_names=calendar_names,
+        slot_options_payload=slot_options_payload,
         notice=notice,
     )
 
@@ -254,11 +290,66 @@ def remove_calendar(person_key: str):
     return _redirect_planner()
 
 
+@bp.post("/meetings/create")
+def create_meeting():
+    db_path = _db_path()
+    all_calendars = list_calendars(db_path)
+    valid_keys = {cal.person_key for cal in all_calendars}
+    active_team = getattr(g, "team", None) or HOME
+
+    raw_slot = (request.form.get("selected_slot") or "").strip()
+    if "|" not in raw_slot:
+        _set_notice("Choose an available time slot before creating a meeting.", is_error=True)
+        return _redirect_planner()
+
+    raw_start, raw_end = raw_slot.split("|", 1)
+    try:
+        start_utc = datetime.fromisoformat(raw_start).astimezone(timezone.utc)
+        end_utc = datetime.fromisoformat(raw_end).astimezone(timezone.utc)
+    except ValueError:
+        _set_notice("Invalid time slot selected. Please pick one of the open slots.", is_error=True)
+        return _redirect_planner()
+
+    chosen_keys = [
+        key for key in request.form.getlist("calendars") if key in valid_keys
+    ] or _selected_keys_for(all_calendars)
+
+    title = (request.form.get("title") or "").strip()
+    description = (request.form.get("description") or "").strip()
+
+    blocked_by_person = {}
+    if bool(session.get("focus_enabled", False)) and ANA_TEAM_KEY in chosen_keys:
+        blocked_by_person[ANA_TEAM_KEY] = (ana_focus_block(start_utc), "Ana's focus block")
+
+    try:
+        _, booked_profiles = schedule_meeting(
+            chosen_keys,
+            title=title,
+            description=description,
+            start_utc=start_utc,
+            end_utc=end_utc,
+            created_by=active_team.key,
+            blocked_intervals_by_person=blocked_by_person,
+            db_path=db_path,
+        )
+    except ValueError as exc:
+        _set_notice(str(exc), is_error=True)
+        return _redirect_planner()
+
+    names = ", ".join(profile.name for profile in booked_profiles)
+    _set_notice(
+        f"Scheduled '{title}' for {names} and added it to their calendars."
+    )
+    return _redirect_planner()
+
+
 @bp.post("/events/add")
 def add_event():
     db_path = _db_path()
+    active_team = getattr(g, "team", None) or HOME
     person_key = request.form.get("person_key", "")
     title = request.form.get("title", "")
+    description = request.form.get("description", "")
     event_date = request.form.get("event_date", "2026-12-09")
     start_clock = request.form.get("start_time", "16:00")
     end_clock = request.form.get("end_time", "16:30")
@@ -279,6 +370,8 @@ def add_event():
             start_local=start_local,
             end_local=end_local,
             kind=kind,
+            description=description,
+            created_by=active_team.key,
             db_path=db_path,
         )
     except ValueError as exc:
@@ -291,8 +384,30 @@ def add_event():
 
 @bp.post("/events/<int:event_id>/delete")
 def remove_event(event_id: int):
-    if delete_event(event_id, db_path=_db_path()):
-        _set_notice("Removed calendar event and recomputed available slots.")
+    db_path = _db_path()
+    active_team = getattr(g, "team", None) or HOME
+    active_name = getattr(g, "first_name", None) or PARTICIPANTS.get(active_team.key, active_team.city)
+
+    found = get_event_with_owner(event_id, db_path=db_path)
+    if found is None:
+        _set_notice("Calendar event was not found.", is_error=True)
+        return _redirect_planner()
+
+    event, owner_key, owner_name = found
+    if owner_key != active_team.key:
+        _set_notice(
+            f"You cannot cancel {owner_name}’s event from {active_name}’s account.",
+            is_error=True,
+        )
+        return _redirect_planner()
+
+    if event.meeting_group_id and event.created_by == active_team.key:
+        delete_meeting_group(event.meeting_group_id, db_path=db_path)
+        _set_notice(
+            f"Cancelled '{event.title}' for all participants and reopened the time slot."
+        )
+    elif delete_event(event_id, db_path=db_path):
+        _set_notice(f"Removed '{event.title}' from your calendar and recomputed available slots.")
     return _redirect_planner()
 
 
