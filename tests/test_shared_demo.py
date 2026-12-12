@@ -22,6 +22,21 @@ class SharedDemoTests(unittest.TestCase):
         app.config["TESTING"] = False
         self.temp.cleanup()
 
+    def test_overview_selection_is_visible_in_my_shift(self):
+        for scenario, clock, label in (
+            ("planning", "15:55", "Within scheduled hours"),
+            ("closing", "16:55", "Within scheduled hours"),
+            ("after_five", "17:05", "After scheduled end"),
+            ("overtime", "17:20", "After scheduled end"),
+            ("morning", "09:00", "Within scheduled hours"),
+        ):
+            with self.subTest(scenario=scenario):
+                self.client.get("/?scenario=" + scenario)
+                shift = self.client.get("/shifts?scenario=" + scenario).get_data(as_text=True)
+                self.assertIn("Selected demo time", shift)
+                self.assertIn("<strong>" + clock + "</strong>", shift)
+                self.assertIn(label, shift)
+
     def test_real_time_mode_is_shared_and_demo_mode_can_be_restored(self):
         page = self.client.get("/?scenario=real").get_data(as_text=True)
         self.assertIn("Real-time workday", page)

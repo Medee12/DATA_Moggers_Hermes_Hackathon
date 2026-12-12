@@ -29,10 +29,15 @@
       <div class="eyebrow">{{ view.now.strftime('%A, %d %B %Y') }}</div>
       <h2>Your shift</h2>
     </div>
-    <span class="tag">{{ 'Within shift' if view.remaining >= 0 else 'After scheduled end' }}</span>
+    <span class="tag">{% if view.now < start %}Before scheduled start{% elif view.now < end %}Within scheduled hours{% else %}After scheduled end{% endif %}</span>
   </div>
 
   <div class="feature-metrics">
+    <div>
+      <div class="eyebrow">{{ 'Current local time' if scenario == 'real' else 'Selected demo time' }}</div>
+      <strong>{{ view.now.strftime('%H:%M') }}</strong>
+      <p class="meta-line">{{ g.team.city }}</p>
+    </div>
     <div>
       <div class="eyebrow">Scheduled start</div>
       <strong>{{ start.strftime('%H:%M') }}</strong>
