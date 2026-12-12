@@ -1,219 +1,279 @@
+from contextlib import closing
 import os
+import sqlite3
 import tempfile
 import unittest
-from datetime import datetime, timezone
 
 from app import app
-from core.demo import HOME, get_snapshot
-from features.messages.domain import (
-    evaluate_teams_send,
-    next_shift_start,
-    release_custom_morning_messages,
-    release_morning_batch,
-    resolve_pending_teams,
-    send_fixture,
-    summarize_statuses,
-)
+from core.demo import get_snapshot
+from features.messages.domain import evaluate_send, resolve_pending_send
+from features.messages.seed_demo import seed_demo_data
 from features.messages.store import MessageStore
 
 
 class MessageDomainTests(unittest.TestCase):
-    def test_after_hours_fixtures_queue_routine_and_deliver_urgent(self):
-        after_shift = get_snapshot("overtime")
-        statuses = {}
-        statuses = send_fixture(statuses, "email", after_shift)
-        statuses = send_fixture(statuses, "teams", after_shift)
-        statuses = send_fixture(statuses, "urgent", after_shift)
+    def test_clocked_in_delivers_immediately(self):
+        now = get_snapshot("overlap")
+        result = evaluate_send("berlin", "cluj", "Quick sync?", now, "m1", recipient_clocked_off=False)
+        self.assertEqual(result["action"], "deliver_now")
+        self.assertEqual(result["message"]["status"], "delivered")
+        self.assertFalse(result["message"]["urgent"])
 
-        self.assertEqual(statuses, {
-            "email": "queued",
-            "teams": "queued",
-            "urgent": "immediate",
-        })
+    def test_clocked_off_intercepts_and_resolves_standard_or_urgent(self):
+        now = get_snapshot("overlap")
+        result = evaluate_send("berlin", "cluj", "Check PR #42", now, "m2", recipient_clocked_off=True)
+        self.assertEqual(result["action"], "ask_urgency")
+        pending = result["pending"]
+        self.assertEqual(
+            pending["prompt_text"],
+            "Ana is clocked off until Thu 10 Dec · 09:00 EET. "
+            "Your message will be held out of their inbox until they clock in. "
+            "Send as Standard (held until shift) or Mark as Urgent (deliver now)?",
+        )
 
-        statuses = send_fixture(statuses, "email", after_shift)
-        released = release_morning_batch(statuses)
-        released_again = release_morning_batch(released)
-        self.assertEqual(released_again, {
-            "email": "morning",
-            "teams": "morning",
-            "urgent": "immediate",
-        })
+        standard = resolve_pending_send(pending, is_urgent=False)
+        self.assertEqual(standard["status"], "held")
+        self.assertFalse(standard["urgent"])
 
-        summary = summarize_statuses(released_again)
-        self.assertEqual(summary["avoided_count"], 2)
-        self.assertEqual(summary["immediate_count"], 1)
+        urgent = resolve_pending_send(pending, is_urgent=True)
+        self.assertEqual(urgent["status"], "delivered")
+        self.assertTrue(urgent["urgent"])
 
-    def test_teams_filter_prompts_only_when_receiver_is_off_work(self):
-        now = get_snapshot("overtime")
-
-        on_shift_result = evaluate_teams_send("cluj", "new_york", "Quick sync?", now, "m1")
-        self.assertEqual(on_shift_result["action"], "deliver_now")
-        self.assertEqual(on_shift_result["message"]["status"], "immediate")
-
-        off_work_result = evaluate_teams_send("berlin", "cluj", "Check PR #42", now, "m2")
-        self.assertEqual(off_work_result["action"], "ask_urgency")
-        pending = off_work_result["pending"]
-        self.assertEqual(pending["next_window_label"], "Thu 10 Dec · 09:00 EET")
-
-        urgent_msg = resolve_pending_teams(pending, is_urgent=True)
-        self.assertEqual(urgent_msg["status"], "immediate")
-        self.assertTrue(urgent_msg["urgent"])
-
-        routine_msg = resolve_pending_teams(pending, is_urgent=False)
-        self.assertEqual(routine_msg["status"], "queued")
-        self.assertFalse(routine_msg["urgent"])
-
-        still_waiting = release_custom_morning_messages([routine_msg], now=now)
-        self.assertEqual(still_waiting[0]["status"], "queued")
-
-        morning = next_shift_start(HOME, now)
-        self.assertEqual(morning, datetime(2026, 12, 10, 7, 0, tzinfo=timezone.utc))
-        delivered = release_custom_morning_messages(still_waiting, now=morning)
-        self.assertEqual(delivered[0]["status"], "morning")
-
-    def test_empty_teams_message_rejected(self):
+    def test_rejects_empty_or_self_message(self):
+        now = get_snapshot("overlap")
         with self.assertRaises(ValueError):
-            evaluate_teams_send("berlin", "cluj", "   ", get_snapshot("overtime"), "m3")
+            evaluate_send("berlin", "cluj", "   ", now, "m3")
+        with self.assertRaises(ValueError):
+            evaluate_send("berlin", "berlin", "Note to self", now, "m4")
 
 
-class MessageRouteTests(unittest.TestCase):
+class MessageFlowTests(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmpdir.name, "test_messages.sqlite3")
+        app.config["TESTING"] = True
         app.config["MESSAGES_DB_PATH"] = self.db_path
+        app.config["TEST_TOASTS"] = []
         self.client = app.test_client()
-        self.client.post("/login", data={"account": "cluj"})
+        self.client.post("/login", data={"account": "berlin"})
 
     def tearDown(self):
         app.config.pop("MESSAGES_DB_PATH", None)
+        app.config.pop("TEST_TOASTS", None)
+        app.config["TESTING"] = False
         self.tmpdir.cleanup()
 
-    def test_guided_fixture_send_and_idempotent_next_workday(self):
-        for fid in ("email", "teams", "urgent"):
-            resp = self.client.post(f"/messages/send/{fid}?scenario=overtime", follow_redirects=False)
-            self.assertEqual(resp.status_code, 302)
-
-        with self.client.session_transaction() as sess:
-            self.assertEqual(sess["message_status"], {
-                "email": "queued",
-                "teams": "queued",
-                "urgent": "immediate",
-            })
-
-        self.client.post("/messages/next-workday?scenario=overtime")
-        page = self.client.post("/messages/next-workday?scenario=overtime", follow_redirects=True)
-        html = page.get_data(as_text=True)
-
-        with self.client.session_transaction() as sess:
-            self.assertEqual(sess["demo_phase"], "morning")
-            self.assertEqual(sess["message_status"], {
-                "email": "morning",
-                "teams": "morning",
-                "urgent": "immediate",
-            })
-
-        self.assertEqual(html.count("Arrived Thu 10 Dec · 09:00 EET"), 2)
-        self.assertIn("2 routine interruptions avoided · 1 urgent alert delivered", html)
-
-    def test_sender_delay_warning_and_break_glass_override_persist_in_sqlite(self):
-        prompt_page = self.client.post(
-            "/messages/compose?scenario=overtime",
-            data={"sender": "berlin", "recipient": "cluj", "body": "Review notes tomorrow"},
-            follow_redirects=True,
+    def test_clocked_in_message_appears_immediately_and_fires_toast(self):
+        resp = self.client.post(
+            "/messages/api/send?scenario=overlap",
+            json={"sender": "berlin", "recipient": "cluj", "body": "Ready for review?", "as": "berlin"},
         )
-        prompt_html = prompt_page.get_data(as_text=True)
-        self.assertIn("Ana is clocked off", prompt_html)
-        self.assertIn("Mark as Urgent (Break-Glass)", prompt_html)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertEqual(data["action"], "delivered")
 
-        queued_page = self.client.post(
-            "/messages/compose/confirm?scenario=overtime",
-            data={"decision": "routine"},
-            follow_redirects=True,
-        )
-        queued_html = queued_page.get_data(as_text=True)
-        self.assertIn("Held until Thu 10 Dec · 09:00 EET", queued_html)
-        self.assertIn("No immediate interruptions received.", queued_html)
+        # Toast fired once
+        toasts = app.config["TEST_TOASTS"]
+        self.assertEqual(len(toasts), 1)
+        self.assertEqual(toasts[0]["title"], "New message from Luca")
+        self.assertEqual(toasts[0]["message"], "Ready for review?")
+        self.assertFalse(toasts[0]["urgent"])
 
-        # Break-Glass urgent alert writes immediate message to SQLite for the Windows daemon.
+        # Recipient tab polling immediately sees message in inbox
+        ana_state = self.client.get("/messages/api/state?as=cluj&scenario=overlap").get_json()
+        self.assertEqual(len(ana_state["inbox"]), 1)
+        self.assertEqual(ana_state["inbox"][0]["body"], "Ready for review?")
+        self.assertFalse(ana_state["inbox"][0]["urgent"])
+
+    def test_clocked_off_standard_hidden_and_urgent_breaks_glass_then_digest_on_resume(self):
+        # 1. Clock off Ana
+        self.client.post("/messages/api/availability?scenario=overlap", json={"team_key": "cluj", "as": "cluj"})
+        app.config["TEST_TOASTS"].clear()
+
+        # 2. Luca tries to send a message -> intercepted with exact sender prompt
+        intercept = self.client.post(
+            "/messages/api/send?scenario=overlap",
+            json={"sender": "berlin", "recipient": "cluj", "body": "Update docs when free", "as": "berlin"},
+        ).get_json()
+        self.assertEqual(intercept["action"], "ask_urgency")
+        self.assertIn("Ana is clocked off until Thu 10 Dec · 09:00 EET.", intercept["pending"]["prompt_text"])
+        self.assertIn("Send as Standard (held until shift) or Mark as Urgent (deliver now)?", intercept["pending"]["prompt_text"])
+        self.assertEqual(app.config["TEST_TOASTS"], [])
+
+        # 3. Luca chooses Standard (held until shift)
+        held1 = self.client.post(
+            "/messages/api/send?scenario=overlap",
+            json={
+                "sender": "berlin",
+                "recipient": "cluj",
+                "body": "Update docs when free",
+                "decision": "standard",
+                "as": "berlin",
+            },
+        ).get_json()
+        self.assertEqual(held1["action"], "held")
+
+        # Send a second held message from Sam
         self.client.post(
-            "/messages/compose?scenario=overtime",
-            data={"sender": "new_york", "recipient": "cluj", "body": "Prod DB lock detected"},
+            "/messages/api/send?scenario=overlap",
+            json={
+                "sender": "new_york",
+                "recipient": "cluj",
+                "body": "Notes for tomorrow standup",
+                "decision": "standard",
+                "as": "new_york",
+            },
         )
-        urgent_page = self.client.post(
-            "/messages/compose/confirm?scenario=overtime",
-            data={"decision": "urgent"},
-            follow_redirects=True,
-        )
-        urgent_html = urgent_page.get_data(as_text=True)
-        self.assertIn("Break-Glass Urgent", urgent_html)
-        self.assertIn("Prod DB lock detected", urgent_html)
 
+        # Standard messages do NOT fire any toast and do NOT appear in Ana's inbox
+        self.assertEqual(app.config["TEST_TOASTS"], [])
         store = MessageStore(self.db_path)
-        self.assertEqual(len(store.list_messages("queued")), 1)
-        self.assertEqual(len(store.list_messages("immediate")), 1)
-        self.assertEqual(len(store.list_pending_pc_notifications()), 1)
+        self.assertEqual(len(store.list_messages(status="held")), 2)
 
-        # Advance to next workday -> queued message releases into morning digest.
-        morning_page = self.client.post("/messages/next-workday?scenario=overtime", follow_redirects=True)
-        morning_html = morning_page.get_data(as_text=True)
-        self.assertIn("Delivered in shift-start digest (Thu 10 Dec · 09:00 EET).", morning_html)
-        self.assertIn("Review notes tomorrow", morning_html)
+        ana_state = self.client.get("/messages/api/state?as=cluj&scenario=overlap").get_json()
+        self.assertEqual(ana_state["inbox"], [])
+        self.assertEqual(ana_state["delivered_messages"], [])
+        self.assertEqual(ana_state["digest_messages"], [])
 
-    def test_interactive_teams_on_shift_delivers_without_prompt(self):
-        page = self.client.post(
-            "/messages/compose?scenario=overtime",
-            data={"sender": "cluj", "recipient": "new_york", "body": "Can you merge the API fix?"},
-            follow_redirects=True,
+        ana_html = self.client.get("/messages?as=cluj&scenario=overlap").get_data(as_text=True)
+        self.assertNotIn("Update docs when free", ana_html)
+        self.assertNotIn("Notes for tomorrow standup", ana_html)
+
+        # 4. Break-Glass Urgent message bypasses hold, appears with URGENT badge, and fires toast
+        urgent_res = self.client.post(
+            "/messages/api/send?scenario=overlap",
+            json={
+                "sender": "new_york",
+                "recipient": "cluj",
+                "body": "Prod DB lock detected",
+                "decision": "urgent",
+                "as": "new_york",
+            },
+        ).get_json()
+        self.assertEqual(urgent_res["action"], "urgent_delivered")
+        self.assertEqual(len(app.config["TEST_TOASTS"]), 1)
+        self.assertTrue(app.config["TEST_TOASTS"][0]["urgent"])
+        self.assertEqual(app.config["TEST_TOASTS"][0]["message"], "Prod DB lock detected")
+
+        ana_state = self.client.get("/messages/api/state?as=cluj&scenario=overlap").get_json()
+        self.assertEqual(len(ana_state["inbox"]), 1)
+        self.assertEqual(ana_state["inbox"][0]["body"], "Prod DB lock detected")
+        self.assertTrue(ana_state["inbox"][0]["urgent"])
+
+        ana_html = self.client.get("/messages?as=cluj&scenario=overlap").get_data(as_text=True)
+        self.assertIn("URGENT", ana_html)
+        self.assertIn("Prod DB lock detected", ana_html)
+        self.assertNotIn("Update docs when free", ana_html)
+
+        # 5. Ana clicks Resume Shift / Clock In -> releases all 2 held messages as Morning Digest + 1 toast summary
+        app.config["TEST_TOASTS"].clear()
+        resumed = self.client.post(
+            "/messages/api/availability?scenario=overlap",
+            json={"team_key": "cluj", "as": "cluj"},
+        ).get_json()
+        self.assertEqual(resumed["released_count"], 2)
+        self.assertFalse(resumed["clocked_off"])
+
+        self.assertEqual(len(app.config["TEST_TOASTS"]), 1)
+        self.assertEqual(
+            app.config["TEST_TOASTS"][0]["message"],
+            "You have 2 held messages from while you were clocked off",
         )
-        html = page.get_data(as_text=True)
-        self.assertNotIn("Mark as Urgent (Break-Glass)", html)
-        self.assertIn("Delivered immediately — Sam is on shift", html)
 
-    def test_in_app_clock_off_in_sqlite_blocks_during_shift_and_releases_on_resume(self):
+        digest = resumed["state"]["digest_messages"]
+        self.assertEqual(len(digest), 2)
+        bodies = {m["body"] for m in digest}
+        self.assertEqual(bodies, {"Update docs when free", "Notes for tomorrow standup"})
+        self.assertEqual(store.list_messages(status="held"), [])
+
+    def test_html_form_fallback_and_session_shift_clocked_out_sync(self):
         with self.client.session_transaction() as sess:
+            sess["account"] = "cluj"
             sess["shift_clocked_out"] = True
 
         prompt_page = self.client.post(
             "/messages/compose?scenario=overlap",
-            data={"sender": "berlin", "recipient": "cluj", "body": "Quick check"},
+            data={"sender": "berlin", "recipient": "cluj", "body": "Check logs"},
             follow_redirects=True,
         )
-        prompt_html = prompt_page.get_data(as_text=True)
-        self.assertIn("Mark as Urgent (Break-Glass)", prompt_html)
-        self.assertIn("clocked off work in-app", prompt_html)
+        self.assertIn("Send as Standard (held until shift) or Mark as Urgent (deliver now)?", prompt_page.get_data(as_text=True))
 
-        # Toggle Sam clocked off in SQLite, queue a message, then resume shift to release digest.
-        self.client.post("/messages/availability?scenario=overlap", data={"team_key": "new_york"})
-        self.client.post(
-            "/messages/compose?scenario=overlap",
-            data={"sender": "berlin", "recipient": "new_york", "body": "Wait until back"},
-        )
         self.client.post(
             "/messages/compose/confirm?scenario=overlap",
-            data={"decision": "routine"},
+            data={"decision": "standard"},
+            follow_redirects=True,
         )
-
         store = MessageStore(self.db_path)
-        self.assertTrue(store.is_clocked_off("new_york"))
-        self.assertEqual(len(store.list_messages("queued")), 1)
+        self.assertEqual(len(store.list_messages(status="held")), 1)
 
         resumed_page = self.client.post(
             "/messages/availability?scenario=overlap",
-            data={"team_key": "new_york"},
+            data={"team_key": "cluj"},
             follow_redirects=True,
         )
-        self.assertIn("Released 1 queued message(s) in shift-start digest.", resumed_page.get_data(as_text=True))
-        self.assertFalse(store.is_clocked_off("new_york"))
-        self.assertEqual(len(store.list_messages("morning")), 1)
-
-    def test_save_teams_webhook_persists_in_sqlite(self):
-        self.client.post(
-            "/messages/webhook?scenario=overlap",
-            data={"webhook_url": "https://example.invalid/workflows/abc"},
+        html = resumed_page.get_data(as_text=True)
+        self.assertIn("Morning Digest", html)
+        self.assertIn("Check logs", html)
+        self.assertEqual(len(app.config["TEST_TOASTS"]), 1)
+        self.assertEqual(
+            app.config["TEST_TOASTS"][0]["message"],
+            "You have 1 held message from while you were clocked off",
         )
+
+    def test_legacy_sqlite_statuses_migrate_cleanly(self):
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                conn.executescript(
+                    """
+                    CREATE TABLE employee_status (
+                        team_key TEXT PRIMARY KEY,
+                        clocked_off INTEGER NOT NULL DEFAULT 0,
+                        next_shift_iso TEXT NOT NULL DEFAULT '',
+                        next_shift_label TEXT NOT NULL DEFAULT '',
+                        updated_at TEXT NOT NULL
+                    );
+                    CREATE TABLE messages (
+                        id TEXT PRIMARY KEY,
+                        sender_key TEXT NOT NULL,
+                        sender_name TEXT NOT NULL,
+                        recipient_key TEXT NOT NULL,
+                        recipient_name TEXT NOT NULL,
+                        recipient_city TEXT NOT NULL,
+                        body TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        urgent INTEGER NOT NULL DEFAULT 0,
+                        off_work INTEGER NOT NULL DEFAULT 0,
+                        off_work_reason TEXT NOT NULL DEFAULT '',
+                        next_window_label TEXT NOT NULL,
+                        next_window_iso TEXT NOT NULL,
+                        delivery_note TEXT NOT NULL,
+                        webhook_status TEXT NOT NULL DEFAULT '',
+                        pc_notified INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL
+                    );
+                    INSERT INTO messages VALUES (
+                        'old1', 'berlin', 'Luca', 'cluj', 'Ana', 'Cluj-Napoca',
+                        'Legacy queued item', 'queued', 0, 1, '', 'Thu 10 Dec · 09:00 EET',
+                        '2026-12-10T09:00:00+02:00', 'Held', '', 0, '2026-12-09T15:20:00+00:00'
+                    );
+                    """
+                )
+
         store = MessageStore(self.db_path)
-        self.assertEqual(store.get_webhook_url(), "https://example.invalid/workflows/abc")
+        held = store.list_messages(status="held")
+        self.assertEqual(len(held), 1)
+        self.assertEqual(held[0]["body"], "Legacy queued item")
+        self.assertEqual(store.list_inbox("cluj"), [])
+
+    def test_seed_demo_populates_consistent_employees_and_messages(self):
+        store = seed_demo_data(db_path=self.db_path)
+        statuses = store.get_employee_statuses()
+        self.assertEqual(list(statuses.keys()), ["cluj", "berlin", "new_york"])
+        self.assertTrue(statuses["cluj"]["clocked_off"])
+        self.assertEqual(statuses["berlin"]["name"], "Luca")
+        self.assertEqual(statuses["new_york"]["name"], "Sam")
+        self.assertEqual(len(store.list_messages(status="held")), 2)
+        self.assertEqual(len(store.list_messages(status="delivered")), 1)
 
 
 if __name__ == "__main__":

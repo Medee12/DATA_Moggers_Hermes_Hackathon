@@ -1,41 +1,14 @@
-"""Domain rules for Golden Hour quiet message delivery and Teams off-hours filtering."""
+"""Domain rules for Golden Hour in-app messaging, off-hours hold, and Break-Glass override."""
+
+from __future__ import annotations
 
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from core.demo import HOME, TEAMS, Team, local_shift
+from core.demo import TEAMS, Team, local_shift
 
 DEMO_NAMES = {"cluj": "Ana", "berlin": "Luca", "new_york": "Sam"}
 TEAMS_BY_KEY = {team.key: team for team in TEAMS}
-
-MESSAGE_FIXTURES = (
-    {
-        "id": "email",
-        "title": "Test results",
-        "channel": "Email",
-        "priority": "routine",
-        "sender": "CI Pipeline",
-        "summary": "Nightly test suite passed on branch main.",
-    },
-    {
-        "id": "teams",
-        "title": "Handoff notes",
-        "channel": "Teams",
-        "priority": "routine",
-        "sender": "Luca · Berlin",
-        "summary": "Left rollout notes for tomorrow's morning check-in.",
-    },
-    {
-        "id": "urgent",
-        "title": "Service outage",
-        "channel": "Teams",
-        "priority": "urgent",
-        "sender": "On-call · Berlin",
-        "summary": "Checkout webhook returning 503; immediate triage requested.",
-    },
-)
-FIXTURE_IDS = tuple(item["id"] for item in MESSAGE_FIXTURES)
-FIXTURES_BY_ID = {item["id"]: item for item in MESSAGE_FIXTURES}
 
 
 def is_on_shift(team: Team, moment: datetime) -> bool:
@@ -61,157 +34,107 @@ def format_local_moment(moment: datetime, team: Team) -> str:
     return f"{local_dt:%a %d %b · %H:%M} {local_dt.tzname()}"
 
 
-def send_fixture(status_map: dict[str, str], fixture_id: str, now: datetime,
-                 recipient_team: Team = HOME, clocked_out: bool = False) -> dict[str, str]:
-    """Apply quiet-delivery rules to a fixture and return an updated status map."""
-    if fixture_id not in FIXTURES_BY_ID:
-        raise ValueError(f"Unknown message fixture: {fixture_id}")
+def evaluate_send(
+    sender_key: str,
+    recipient_key: str,
+    body: str,
+    now: datetime,
+    message_id: str,
+    recipient_clocked_off: bool = False,
+    teams_by_key: dict[str, Team] | None = None,
+    names_by_key: dict[str, str] | None = None,
+) -> dict[str, object]:
+    """Evaluate an outgoing message against the recipient's clock-off state.
 
-    updated = dict(status_map)
-    if updated.get(fixture_id) in ("queued", "morning", "immediate"):
-        return updated
-
-    fixture = FIXTURES_BY_ID[fixture_id]
-    if fixture["priority"] == "urgent" or (is_on_shift(recipient_team, now) and not clocked_out):
-        updated[fixture_id] = "immediate"
-    else:
-        updated[fixture_id] = "queued"
-    return updated
-
-
-def release_morning_batch(status_map: dict[str, str]) -> dict[str, str]:
-    """Move all queued fixture messages into the morning inbox once."""
-    return {
-        fid: ("morning" if status == "queued" else status)
-        for fid, status in status_map.items()
-        if fid in FIXTURES_BY_ID
-    }
-
-
-def summarize_statuses(status_map: dict[str, str]) -> dict[str, object]:
-    """Return ordered fixture lists by status plus summary counters."""
-    queued = [FIXTURES_BY_ID[fid] for fid in FIXTURE_IDS if status_map.get(fid) == "queued"]
-    morning = [FIXTURES_BY_ID[fid] for fid in FIXTURE_IDS if status_map.get(fid) == "morning"]
-    immediate = [FIXTURES_BY_ID[fid] for fid in FIXTURE_IDS if status_map.get(fid) == "immediate"]
-    return {
-        "queued": queued,
-        "morning": morning,
-        "immediate": immediate,
-        "avoided_count": len(queued) + len(morning),
-        "immediate_count": len(immediate),
-    }
-
-
-def evaluate_teams_send(sender_key: str, recipient_key: str, body: str,
-                        now: datetime, message_id: str,
-                        recipient_clocked_out: bool = False) -> dict[str, object]:
-    """Filter an outgoing Teams message against the receiver's schedule or clock-out state.
-
-    If the receiver is on shift and has not clocked out, deliver immediately.
-    Otherwise, return a confirmation prompt asking the sender whether it is urgent.
+    When the recipient is clocked in, deliver immediately.
+    When the recipient is clocked off, intercept and return an urgency prompt.
     """
-    if sender_key not in TEAMS_BY_KEY:
-        raise ValueError(f"Unknown sender team: {sender_key}")
-    if recipient_key not in TEAMS_BY_KEY:
-        raise ValueError(f"Unknown recipient team: {recipient_key}")
+    teams_map = teams_by_key or TEAMS_BY_KEY
+    names_map = names_by_key or DEMO_NAMES
+
+    if sender_key not in teams_map:
+        raise ValueError(f"Unknown sender: {sender_key}")
+    if recipient_key not in teams_map:
+        raise ValueError(f"Unknown recipient: {recipient_key}")
+    if sender_key == recipient_key:
+        raise ValueError("Choose a different colleague as the recipient.")
 
     text = body.strip()
     if not text:
-        raise ValueError("Enter a Teams message before sending.")
+        raise ValueError("Enter a message before sending.")
 
-    sender = TEAMS_BY_KEY[sender_key]
-    recipient = TEAMS_BY_KEY[recipient_key]
-    start, end = local_shift(recipient, now)
+    sender = teams_map[sender_key]
+    recipient = teams_map[recipient_key]
     recipient_zone = ZoneInfo(recipient.zone)
     local_now = now.astimezone(recipient_zone)
     next_start = next_shift_start(recipient, now)
     next_window_label = format_local_moment(next_start, recipient)
-    on_shift_now = start <= now < end
-    available = on_shift_now and not recipient_clocked_out
-
-    off_work_reason = (
-        "clocked off work in-app"
-        if recipient_clocked_out and on_shift_now
-        else f"outside their {start:%H:%M}–{end:%H:%M} {local_now.tzname()} work schedule"
-    )
+    recipient_name = names_map[recipient_key]
+    sender_name = names_map[sender_key]
 
     base = {
         "id": message_id,
         "sender_key": sender_key,
-        "sender_name": DEMO_NAMES[sender_key],
+        "sender_name": sender_name,
         "sender_city": sender.city,
         "recipient_key": recipient_key,
-        "recipient_name": DEMO_NAMES[recipient_key],
+        "recipient_name": recipient_name,
         "recipient_city": recipient.city,
         "body": text,
         "sent_local_label": format_local_moment(now, recipient),
         "recipient_local_clock": f"{local_now:%H:%M} {local_now.tzname()}",
-        "shift_label": f"{start:%H:%M}–{end:%H:%M} {local_now.tzname()}",
-        "off_work_reason": off_work_reason,
         "next_window_label": next_window_label,
         "next_window_iso": next_start.isoformat(),
     }
 
-    if available:
+    if not recipient_clocked_off:
         return {
             "action": "deliver_now",
             "message": {
                 **base,
-                "status": "immediate",
+                "status": "delivered",
                 "urgent": False,
                 "off_work": False,
-                "delivery_note": (
-                    f"Delivered immediately — {base['recipient_name']} is on shift "
-                    f"({base['shift_label']})."
-                ),
+                "delivery_note": f"Delivered immediately to {recipient_name}.",
             },
         }
 
+    prompt_text = (
+        f"{recipient_name} is clocked off until {next_window_label}. "
+        f"Your message will be held out of their inbox until they clock in. "
+        f"Send as Standard (held until shift) or Mark as Urgent (deliver now)?"
+    )
     return {
         "action": "ask_urgency",
-        "pending": base,
+        "pending": {
+            **base,
+            "prompt_text": prompt_text,
+        },
     }
 
 
-def resolve_pending_teams(pending: dict[str, object], is_urgent: bool) -> dict[str, object]:
-    """Finalize a filtered off-hours Teams message after sender confirmation."""
+def resolve_pending_send(pending: dict[str, object], is_urgent: bool) -> dict[str, object]:
+    """Finalize an intercepted message as Urgent (Break-Glass) or Standard (held)."""
+    recipient_name = pending["recipient_name"]
     if is_urgent:
         return {
             **pending,
-            "status": "immediate",
+            "status": "delivered",
             "urgent": True,
             "off_work": True,
             "delivery_note": (
-                f"Urgent override — {pending['recipient_name']} received a notification "
-                f"despite being off work."
+                f"URGENT (Break-Glass) — delivered immediately to {recipient_name} "
+                f"while clocked off."
             ),
         }
 
     return {
         **pending,
-        "status": "queued",
+        "status": "held",
         "urgent": False,
         "off_work": True,
-        "delivery_note": f"Held until {pending['next_window_label']}.",
+        "delivery_note": (
+            f"Held out of {recipient_name}'s inbox until they clock in "
+            f"({pending['next_window_label']})."
+        ),
     }
-
-
-def release_custom_morning_messages(messages: list[dict[str, object]],
-                                    now: datetime | None = None,
-                                    force_release: bool = False) -> list[dict[str, object]]:
-    """Release queued custom Teams messages once the next work window begins."""
-    released: list[dict[str, object]] = []
-    for item in messages:
-        updated = dict(item)
-        if updated.get("status") == "queued":
-            should_release = force_release
-            if not should_release and now is not None and updated.get("next_window_iso"):
-                window_start = datetime.fromisoformat(str(updated["next_window_iso"]))
-                should_release = now >= window_start
-            if should_release:
-                updated["status"] = "morning"
-                updated["delivery_note"] = (
-                    f"Delivered at start of work window ({updated['next_window_label']})."
-                )
-        released.append(updated)
-    return released

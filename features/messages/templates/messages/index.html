@@ -2,24 +2,87 @@
 {% block title %}Messages{% endblock %}
 {% block content %}
 <style>
+  .msg-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .msg-tab-switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  .msg-tab-switch a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .msg-tab-switch a:hover { background: #f1f1f1; color: var(--ink); }
+  .msg-tab-switch a[aria-current="true"] {
+    background: var(--ink);
+    color: #fff;
+  }
   .msg-banner {
     margin-bottom: 18px;
-    padding: 14px 18px;
+    padding: 13px 16px;
     border: 1px solid var(--ink);
     border-radius: 10px;
     background: var(--card);
-    font-size: .95rem;
+    font-size: .92rem;
   }
   .msg-banner--error { background: var(--ink); color: #fff; }
+  .msg-roster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .msg-person-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .msg-person-card--off {
+    border-style: dashed;
+    background: #efefef;
+  }
+  .msg-person-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .msg-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .msg-workspace .feature-preview { margin-top: 0; }
   .msg-form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 12px;
-    margin-top: 14px;
+    margin-top: 12px;
   }
   .msg-field { display: flex; flex-direction: column; gap: 6px; }
   .msg-field label { color: var(--muted); font-size: .8rem; font-weight: 600; }
-  .msg-field input[type="text"], .msg-field input[type="url"] {
+  .msg-field input[type="text"] {
     min-height: 40px;
     padding: 7px 12px;
     border: 1px solid #ababab;
@@ -28,22 +91,23 @@
     color: var(--ink);
   }
   .msg-field--wide { grid-column: 1 / -1; }
-  .msg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .msg-btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--ink); }
   .msg-btn-secondary:hover { background: #eaeaea; }
+  .msg-btn-sm { min-height: 32px; padding: 4px 10px; font-size: .8rem; }
   .msg-prompt-card {
-    margin-bottom: 18px;
-    padding: 20px 24px;
+    margin-bottom: 16px;
+    padding: 18px 20px;
     border: 2px solid var(--ink);
-    border-radius: var(--radius);
+    border-radius: 12px;
     background: var(--ink);
     color: #fff;
   }
   .msg-prompt-card .eyebrow, .msg-prompt-card .meta-line { color: #d1d1d1; }
-  .msg-prompt-card h2 { margin-top: 6px; font-size: 1.45rem; letter-spacing: -.03em; }
+  .msg-prompt-card h3 { margin-top: 6px; font-size: 1.15rem; }
   .msg-prompt-quote {
-    margin-block: 12px;
-    padding: 12px 14px;
+    margin-block: 10px;
+    padding: 10px 12px;
     border-left: 3px solid #fff;
     background: #2b2b2b;
     border-radius: 0 8px 8px 0;
@@ -52,18 +116,16 @@
   .msg-prompt-card button:hover { background: #e5e5e5; }
   .msg-prompt-card .msg-btn-secondary { background: transparent; color: #fff; border-color: #9a9a9a; }
   .msg-prompt-card .msg-btn-secondary:hover { background: #2f2f2f; }
-  .msg-roster {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 12px;
-  }
   .msg-list { display: grid; gap: 10px; margin-top: 12px; }
   .msg-item {
-    padding: 14px 16px;
+    padding: 13px 15px;
     border: 1px solid var(--rule);
     border-radius: 10px;
     background: var(--paper);
+  }
+  .msg-item--urgent {
+    border: 2px solid var(--ink);
+    background: var(--card);
   }
   .msg-item-head {
     display: flex;
@@ -73,232 +135,548 @@
     gap: 8px;
     margin-bottom: 6px;
   }
-  .msg-panels {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
-    margin-top: 18px;
+  .badge-urgent {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 100px;
+    background: var(--ink);
+    color: #fff;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
   }
-  .msg-panels .feature-preview { margin-top: 0; }
+  .badge-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 100px;
+    font-size: .76rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .digest-box {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1.5px solid var(--ink);
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .digest-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  @media (max-width: 860px) {
+    .msg-workspace { grid-template-columns: 1fr; }
+  }
 </style>
 
 <header class="page-heading">
   <div>
-    <div class="date-line">Recipient · Cluj-Napoca · {{ cluj_clock }} · {{ 'On shift' if working else 'Off work' }}</div>
-    <h1>Quiet delivery</h1>
-    <p class="intro">Shared SQLite state coordinates clock-off status, Break-Glass alerts, Windows daemon notifications, and Teams Workflows webhooks.</p>
+    <div class="date-line">In-app messaging · Live 2s auto-sync</div>
+    <h1>Messages</h1>
+    <p class="intro">Send real-time messages across shifts. Standard messages are held in SQLite while a colleague is clocked off and delivered as a Morning Digest upon clock-in; Urgent messages break through immediately.</p>
   </div>
-  <form method="post" action="{{ url_for('messages.next_workday', scenario=scenario) }}">
-    <button type="submit">Next workday (Thu 09:00 EET)</button>
-  </form>
+  <div class="msg-header-actions">
+    <nav class="msg-tab-switch" aria-label="View mailbox as">
+      {% for person in state.team_statuses %}
+        <a href="{{ url_for('messages.index', scenario=scenario, **{'as': person.key}) }}"
+           {% if person.key == viewer_key %}aria-current="true"{% endif %}>
+          {{ person.name }}
+        </a>
+      {% endfor %}
+    </nav>
+    <form id="reset-form" method="post" action="{{ url_for('messages.reset_demo', scenario=scenario, **({'as': explicit_viewer} if explicit_viewer else {})) }}">
+      <button type="submit" class="msg-btn-secondary msg-btn-sm">Reset</button>
+    </form>
+  </div>
 </header>
 
-{% if composer_error %}
-  <div class="msg-banner msg-banner--error" role="alert">{{ composer_error }}</div>
-{% elif composer_notice %}
-  <div class="msg-banner" role="status">{{ composer_notice }}</div>
-{% endif %}
+<div id="msg-banner"
+     class="msg-banner {% if composer_error %}msg-banner--error{% endif %}"
+     role="{% if composer_error %}alert{% else %}status{% endif %}"
+     {% if not composer_error and not composer_notice %}hidden{% endif %}>
+  {{ composer_error or composer_notice or '' }}
+</div>
 
-{% if pending_prompt %}
-<section class="msg-prompt-card" aria-labelledby="urgency-prompt-heading">
-  <div class="eyebrow">Sender delay warning · Recipient clocked off</div>
-  <h2 id="urgency-prompt-heading">{{ pending_prompt.recipient_name }} is clocked off</h2>
-  <p class="meta-line" style="margin-top:6px;">
-    {{ pending_prompt.recipient_name }} ({{ pending_prompt.recipient_city }}) is at {{ pending_prompt.recipient_local_clock }} — {{ pending_prompt.off_work_reason }}.
-    Your message will be held in SQLite and delivered as a digest at the start of their next shift (<strong>{{ pending_prompt.next_window_label }}</strong>).
-  </p>
-  <blockquote class="msg-prompt-quote">
-    <strong>{{ pending_prompt.sender_name }}:</strong> “{{ pending_prompt.body }}”
-  </blockquote>
-  <p><strong>Hold until {{ pending_prompt.next_window_label }}, or bypass the silencer?</strong></p>
-  <form class="msg-actions" method="post" action="{{ url_for('messages.confirm_compose', scenario=scenario) }}">
-    <button type="submit" name="decision" value="routine">Hold until shift start ({{ pending_prompt.next_window_label }})</button>
-    <button type="submit" name="decision" value="urgent" class="msg-btn-secondary">Mark as Urgent (Break-Glass)</button>
-    <button type="submit" name="decision" value="cancel" class="msg-btn-secondary">Cancel</button>
-  </form>
-</section>
-{% endif %}
-
-<section class="feature-preview" aria-labelledby="teams-filter-heading">
+<section class="feature-preview" aria-labelledby="availability-heading">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">Hybrid SQLite + Teams Workflows filter</div>
-      <h2 id="teams-filter-heading">Employee clock-off &amp; message composer</h2>
+      <div class="eyebrow">Shift availability (SQLite)</div>
+      <h2 id="availability-heading">Team clock status</h2>
     </div>
-    <span class="tag">{{ 'Shift open' if working else 'Silencer active' }}</span>
+    <span class="badge-live" id="sync-indicator">● Live · auto-polling every 2s ({{ state.synced_at }})</span>
   </div>
-  <p class="meta-line">Toggle clock-off status in SQLite, compose a message, and optionally link a Microsoft Teams Workflows Webhook URL.</p>
-  <div class="msg-roster" aria-label="Employee shift status">
-    {% for person in team_statuses %}
-      <form method="post" action="{{ url_for('messages.toggle_availability', scenario=scenario) }}" style="display:inline-flex;align-items:center;gap:6px;">
-        <input type="hidden" name="team_key" value="{{ person.key }}">
-        <span class="tag">{{ person.name }} · {{ person.clock }} · {{ 'Clocked off' if person.clocked_off else ('On shift' if person.on_shift else 'Off work') }}</span>
-        <button type="submit" class="msg-btn-secondary" style="min-height:30px;padding:3px 10px;font-size:.78rem;">
-          {{ 'Resume shift' if person.clocked_off else 'Clock off' }}
-        </button>
-      </form>
+  <div class="msg-roster-grid" id="team-roster">
+    {% for person in state.team_statuses %}
+      <article class="msg-person-card {% if person.clocked_off %}msg-person-card--off{% endif %}">
+        <div class="msg-person-top">
+          <div>
+            <strong>{{ person.name }}</strong> · <span class="meta-line">{{ person.city }}</span>
+            <div class="meta-line" style="font-size:.82rem;margin-top:2px;">{{ person.clock }} · Shift {{ person.shift }}</div>
+          </div>
+          <span class="tag">{{ 'Clocked Off' if person.clocked_off else 'Clocked In' }}</span>
+        </div>
+        {% if person.clocked_off %}
+          <div class="meta-line" style="font-size:.82rem;">Hold until {{ person.next_window_short if person.next_window_short is defined else person.next_window }} ({{ person.next_window }})</div>
+        {% else %}
+          <div class="meta-line" style="font-size:.82rem;">At work · incoming messages deliver immediately</div>
+        {% endif %}
+        <form method="post"
+              class="availability-form"
+              data-team-key="{{ person.key }}"
+              action="{{ url_for('messages.toggle_availability', scenario=scenario, **({'as': explicit_viewer} if explicit_viewer else {})) }}">
+          <input type="hidden" name="team_key" value="{{ person.key }}">
+          {% if person.clocked_off %}
+            <button type="submit" class="msg-btn-sm">Resume Shift / Clock In</button>
+          {% else %}
+            <button type="submit" class="msg-btn-secondary msg-btn-sm">Clock Off</button>
+          {% endif %}
+        </form>
+      </article>
     {% endfor %}
   </div>
-
-  <form method="post" action="{{ url_for('messages.compose', scenario=scenario) }}">
-    <div class="msg-form-grid">
-      <div class="msg-field">
-        <label for="sender">Sender</label>
-        <select id="sender" name="sender">
-          {% for person in team_statuses %}
-            <option value="{{ person.key }}" {% if person.key == default_sender %}selected{% endif %}>{{ person.name }} · {{ person.city }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="msg-field">
-        <label for="recipient">Recipient</label>
-        <select id="recipient" name="recipient">
-          {% for person in team_statuses %}
-            <option value="{{ person.key }}" {% if person.key == default_recipient %}selected{% endif %}>{{ person.name }} · {{ person.city }} ({{ 'On shift' if person.on_shift else 'Clocked off / Off work' }})</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="msg-field msg-field--wide">
-        <label for="body">Message</label>
-        <input id="body" name="body" type="text" placeholder="e.g. Can you check the staging logs before tomorrow's sync?" required>
-      </div>
-    </div>
-    <div class="msg-actions">
-      <button type="submit">Send message</button>
-    </div>
-  </form>
-
-  <form method="post" action="{{ url_for('messages.save_webhook', scenario=scenario) }}" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--rule);">
-    <div class="msg-form-grid">
-      <div class="msg-field msg-field--wide">
-        <label for="webhook_url">Microsoft Teams Workflows Webhook URL (optional — shared with Windows daemon)</label>
-        <input id="webhook_url" name="webhook_url" type="url" value="{{ webhook_url }}" placeholder="https://prod-xx.westus.logic.azure.com:443/workflows/...">
-      </div>
-    </div>
-    <div class="msg-actions">
-      <button type="submit" class="msg-btn-secondary">Save Teams Webhook</button>
-    </div>
-  </form>
-  <p class="meta-line" style="margin-top:10px;font-size:.8rem;">Shared SQLite database: <code>{{ db_path }}</code> · Windows note: unpackaged scripts manage Golden Hour desktop notifications and cannot dismiss native Microsoft Teams app toasts.</p>
 </section>
 
-<section class="feature-preview" aria-labelledby="samples-heading">
-  <div class="section-heading">
-    <div>
-      <div class="eyebrow">Guided demo controls</div>
-      <h2 id="samples-heading">Send sample notifications to Ana</h2>
+<div class="msg-workspace">
+  <section class="feature-preview" aria-labelledby="compose-heading">
+    <div class="eyebrow">Send a message</div>
+    <h2 id="compose-heading">Composer</h2>
+
+    <div id="urgency-prompt" class="msg-prompt-card" {% if not pending_prompt %}hidden{% endif %}>
+      <div class="eyebrow">Recipient clocked off · Choose delivery</div>
+      <h3 id="prompt-title">{{ (pending_prompt.recipient_name ~ ' is clocked off') if pending_prompt else '' }}</h3>
+      <p id="prompt-text" class="meta-line" style="margin-top:6px;">{{ pending_prompt.prompt_text if pending_prompt else '' }}</p>
+      <blockquote id="prompt-quote" class="msg-prompt-quote">
+        {% if pending_prompt %}
+          <strong>{{ pending_prompt.sender_name }} → {{ pending_prompt.recipient_name }}:</strong> “{{ pending_prompt.body }}”
+        {% endif %}
+      </blockquote>
+      <form id="confirm-form" class="msg-actions" method="post" action="{{ url_for('messages.confirm_compose', scenario=scenario, **({'as': explicit_viewer} if explicit_viewer else {})) }}">
+        <button type="submit" name="decision" value="standard">Send as Standard (held until shift)</button>
+        <button type="submit" name="decision" value="urgent" class="msg-btn-secondary">Mark as Urgent (deliver now)</button>
+        <button type="submit" name="decision" value="cancel" class="msg-btn-secondary">Cancel</button>
+      </form>
     </div>
-    <span class="meta-line">Next Cluj work window: {{ next_window_label }}</span>
-  </div>
-  <div class="feature-metrics">
-    {% for item in fixtures %}
-      {% set item_status = status_map.get(item.id) %}
-      <div>
-        <div class="eyebrow">{{ item.channel }} · {{ item.priority }}</div>
-        <strong>{{ item.title }}</strong>
-        <p class="meta-line" style="margin-top:4px;">From {{ item.sender }}</p>
-        <p style="margin-top:8px;">“{{ item.summary }}”</p>
-        <div class="msg-actions">
-          {% if not item_status %}
-            <form method="post" action="{{ url_for('messages.send_sample', fixture_id=item.id, scenario=scenario) }}">
-              <button type="submit">Send {{ item.title }}</button>
-            </form>
-          {% elif item_status == 'queued' %}
-            <span class="tag">Queued until {{ next_window_label }}</span>
-          {% elif item_status == 'morning' %}
-            <span class="tag">Delivered in morning inbox</span>
-          {% elif item_status == 'immediate' %}
-            <span class="tag">Delivered immediately</span>
-          {% endif %}
+
+    <form id="compose-form" method="post" action="{{ url_for('messages.compose', scenario=scenario, **({'as': explicit_viewer} if explicit_viewer else {})) }}">
+      <div class="msg-form-grid">
+        <div class="msg-field">
+          <label for="sender">From</label>
+          <select id="sender" name="sender">
+            {% for person in state.team_statuses %}
+              <option value="{{ person.key }}" {% if person.key == default_sender %}selected{% endif %}>{{ person.name }} · {{ person.city }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="msg-field">
+          <label for="recipient">To</label>
+          <select id="recipient" name="recipient">
+            {% for person in state.team_statuses %}
+              <option value="{{ person.key }}" {% if person.key == default_recipient %}selected{% endif %}>
+                {{ person.name }} · {{ person.city }} ({{ 'Clocked Off' if person.clocked_off else 'Clocked In' }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="msg-field msg-field--wide">
+          <label for="body">Message</label>
+          <input id="body" name="body" type="text" placeholder="Write a message to your teammate..." required>
         </div>
       </div>
-    {% endfor %}
-  </div>
-</section>
+      <div class="msg-actions">
+        <button type="submit">Send message</button>
+      </div>
+    </form>
 
-<div class="msg-panels">
-  <section class="feature-preview" aria-labelledby="queue-heading">
-    <div class="eyebrow">Sender view</div>
-    <h2 id="queue-heading">Queued until {{ next_window_label }}</h2>
-    <p class="meta-line" style="margin-top:6px;">Held in SQLite until shift start or recipient resume.</p>
-    <div class="msg-list">
-      {% for item in summary.queued %}
-        <article class="msg-item">
-          <div class="msg-item-head"><strong>{{ item.title }}</strong><span class="tag">{{ item.channel }} · Routine</span></div>
-          <p class="meta-line">From {{ item.sender }} · Releases {{ next_window_label }}</p>
-          <p style="margin-top:6px;">{{ item.summary }}</p>
-        </article>
-      {% endfor %}
-      {% for msg in custom_queued %}
-        <article class="msg-item">
-          <div class="msg-item-head"><strong>{{ msg.sender_name }} → {{ msg.recipient_name }}</strong><span class="tag">Teams · Queued</span></div>
-          <p class="meta-line">Held until {{ msg.next_window_label }}</p>
-          <p style="margin-top:6px;">“{{ msg.body }}”</p>
-        </article>
-      {% endfor %}
-      {% if not summary.queued and not custom_queued %}
-        <p class="meta-line">No routine items waiting in the queue.</p>
-      {% endif %}
+    <div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--rule);">
+      <div class="eyebrow">Outbox</div>
+      <h3 style="margin-top:4px;font-size:1.05rem;">Sent by {{ state.viewer.name }}</h3>
+      <div id="sent-list" class="msg-list">
+        {% for msg in state.sent %}
+          <article class="msg-item">
+            <div class="msg-item-head">
+              <strong>To {{ msg.recipient_name }}</strong>
+              {% if msg.status == 'held' %}
+                <span class="tag">Held until shift</span>
+              {% elif msg.status == 'digest' %}
+                <span class="tag">Delivered in Morning Digest</span>
+              {% elif msg.urgent %}
+                <span class="badge-urgent">URGENT · Delivered</span>
+              {% else %}
+                <span class="tag">Delivered</span>
+              {% endif %}
+            </div>
+            <p>“{{ msg.body }}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">{{ msg.delivery_note }}</p>
+          </article>
+        {% else %}
+          <p class="meta-line">No sent messages from {{ state.viewer.name }} yet.</p>
+        {% endfor %}
+      </div>
     </div>
   </section>
 
-  <section class="feature-preview" aria-labelledby="immediate-heading">
-    <div class="eyebrow">Recipient notifications</div>
-    <h2 id="immediate-heading">Immediate alerts</h2>
-    <p class="meta-line" style="margin-top:6px;">Break-Glass overrides and active-shift messages.</p>
-    <div class="msg-list">
-      {% for item in summary.immediate %}
-        <article class="msg-item">
-          <div class="msg-item-head"><strong>{{ item.title }}</strong><span class="tag">{{ item.channel }} · Urgent</span></div>
-          <p class="meta-line">From {{ item.sender }} · Sent immediately</p>
-          <p style="margin-top:6px;">{{ item.summary }}</p>
-        </article>
-      {% endfor %}
-      {% for msg in custom_immediate %}
-        <article class="msg-item">
-          <div class="msg-item-head"><strong>{{ msg.sender_name }} → {{ msg.recipient_name }}</strong><span class="tag">{{ 'Break-Glass Urgent' if msg.urgent else 'On shift' }}</span></div>
-          <p class="meta-line">{{ msg.delivery_note }}{% if msg.webhook_status %} · {{ msg.webhook_status }}{% endif %}</p>
-          <p style="margin-top:6px;">“{{ msg.body }}”</p>
-        </article>
-      {% endfor %}
-      {% if not summary.immediate and not custom_immediate %}
-        <p class="meta-line">No immediate interruptions received.</p>
-      {% endif %}
+  <section class="feature-preview" id="inbox-panel" aria-labelledby="inbox-heading">
+    <div class="section-heading" style="margin-bottom:10px;">
+      <div>
+        <div class="eyebrow">Recipient view · {{ state.viewer.city }}</div>
+        <h2 id="inbox-heading">{{ state.viewer.name }}’s Inbox</h2>
+      </div>
+      <span class="tag" id="viewer-status-tag">{{ 'Clocked Off' if state.viewer.clocked_off else 'Clocked In' }}</span>
     </div>
-  </section>
 
-  <section class="feature-preview" aria-labelledby="morning-heading">
-    <div class="eyebrow">Start of next work window</div>
-    <h2 id="morning-heading">Morning inbox (09:00 EET)</h2>
-    <p class="meta-line" style="margin-top:6px;">Shift-start digests delivered to Windows &amp; Teams.</p>
-    <div class="msg-list">
-      {% for item in summary.morning %}
-        <article class="msg-item">
-          <div class="msg-item-head"><strong>{{ item.title }}</strong><span class="tag">{{ item.channel }} · Released</span></div>
-          <p class="meta-line">From {{ item.sender }} · Arrived Thu 10 Dec · 09:00 EET</p>
-          <p style="margin-top:6px;">{{ item.summary }}</p>
+    <div id="clocked-off-note" class="meta-line" style="font-size:.88rem;" {% if not state.viewer.clocked_off %}hidden{% endif %}>
+      {{ state.viewer.name }} is clocked off until {{ state.viewer.next_window }}. Standard messages stay hidden until clock-in.
+    </div>
+
+    <div id="digest-section" class="digest-box" {% if not state.digest_messages %}hidden{% endif %}>
+      <div class="digest-box-head">
+        <div>
+          <div class="eyebrow">Clock-in summary</div>
+          <strong>Morning Digest (<span id="digest-count">{{ state.digest_messages | length }}</span> released)</strong>
+        </div>
+        <span class="tag">Morning Digest</span>
+      </div>
+      <div id="digest-list" class="msg-list">
+        {% for msg in state.digest_messages %}
+          <article class="msg-item" style="background:var(--card);">
+            <div class="msg-item-head">
+              <strong>From {{ msg.sender_name }}</strong>
+              <span class="tag">Digest</span>
+            </div>
+            <p>“{{ msg.body }}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">{{ msg.delivery_note }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="inbox-list" class="msg-list">
+      {% for msg in state.delivered_messages %}
+        <article class="msg-item {% if msg.urgent %}msg-item--urgent{% endif %}">
+          <div class="msg-item-head">
+            <strong>From {{ msg.sender_name }}</strong>
+            {% if msg.urgent %}
+              <span class="badge-urgent">URGENT</span>
+            {% else %}
+              <span class="tag">Delivered</span>
+            {% endif %}
+          </div>
+          <p>“{{ msg.body }}”</p>
+          <p class="meta-line" style="font-size:.8rem;margin-top:6px;">{{ msg.delivery_note }}</p>
         </article>
       {% endfor %}
-      {% for msg in custom_morning %}
-        <article class="msg-item">
-          <div class="msg-item-head"><strong>{{ msg.sender_name }} → {{ msg.recipient_name }}</strong><span class="tag">Shift-start digest</span></div>
-          <p class="meta-line">{{ msg.delivery_note }}{% if msg.webhook_status %} · {{ msg.webhook_status }}{% endif %}</p>
-          <p style="margin-top:6px;">“{{ msg.body }}”</p>
-        </article>
-      {% endfor %}
-      {% if not summary.morning and not custom_morning %}
-        <p class="meta-line">Nothing released yet. Click Next workday or Resume shift to deliver queued items.</p>
+      {% if not state.delivered_messages and not state.digest_messages %}
+        <p class="meta-line">No messages in {{ state.viewer.name }}’s inbox.</p>
       {% endif %}
     </div>
   </section>
 </div>
 
-<section class="feature-preview">
-  <h2>Delivery preview</h2>
-  <div class="feature-metrics">
-    <div><div class="eyebrow">Routine update</div><strong>{{ 'Deliver during shift' if working else 'Hold until Thu 09:00 EET' }}</strong><p>“The revised drawing is ready for review.”</p></div>
-    <div><div class="eyebrow">Explicitly urgent</div><strong>Deliver immediately</strong><p>“The current test needs a decision.”</p></div>
-  </div>
-  <p class="meta-line">Summary counters: {{ summary.avoided_count }} routine interruption{{ '' if summary.avoided_count == 1 else 's' }} avoided · {{ summary.immediate_count }} urgent alert{{ '' if summary.immediate_count == 1 else 's' }} delivered.</p>
-</section>
+<script>
+(() => {
+  const viewerKey = {{ viewer_key | tojson }};
+  const scenarioKey = {{ scenario | tojson }};
+  const urls = {
+    state: {{ url_for('messages.api_state') | tojson }},
+    send: {{ url_for('messages.api_send') | tojson }},
+    availability: {{ url_for('messages.api_availability') | tojson }},
+    reset: {{ url_for('messages.api_reset') | tojson }},
+  };
+
+  let pendingPrompt = {{ (pending_prompt if pending_prompt else None) | tojson }};
+  let isSending = false;
+
+  const esc = (val) => String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  const bannerEl = document.getElementById('msg-banner');
+  const rosterEl = document.getElementById('team-roster');
+  const syncEl = document.getElementById('sync-indicator');
+  const recipientSelect = document.getElementById('recipient');
+  const senderSelect = document.getElementById('sender');
+  const bodyInput = document.getElementById('body');
+  const composeForm = document.getElementById('compose-form');
+  const promptCard = document.getElementById('urgency-prompt');
+  const promptTitle = document.getElementById('prompt-title');
+  const promptText = document.getElementById('prompt-text');
+  const promptQuote = document.getElementById('prompt-quote');
+  const confirmForm = document.getElementById('confirm-form');
+  const resetForm = document.getElementById('reset-form');
+  const sentListEl = document.getElementById('sent-list');
+  const inboxHeadingEl = document.getElementById('inbox-heading');
+  const viewerStatusTag = document.getElementById('viewer-status-tag');
+  const clockedOffNote = document.getElementById('clocked-off-note');
+  const digestSection = document.getElementById('digest-section');
+  const digestCountEl = document.getElementById('digest-count');
+  const digestListEl = document.getElementById('digest-list');
+  const inboxListEl = document.getElementById('inbox-list');
+
+  function showBanner(text, isError = false) {
+    if (!text) {
+      bannerEl.hidden = true;
+      return;
+    }
+    bannerEl.textContent = text;
+    bannerEl.className = isError ? 'msg-banner msg-banner--error' : 'msg-banner';
+    bannerEl.setAttribute('role', isError ? 'alert' : 'status');
+    bannerEl.hidden = false;
+  }
+
+  function renderPrompt(prompt) {
+    pendingPrompt = prompt || null;
+    if (!pendingPrompt) {
+      promptCard.hidden = true;
+      return;
+    }
+    promptTitle.textContent = `${pendingPrompt.recipient_name} is clocked off`;
+    promptText.textContent = pendingPrompt.prompt_text;
+    promptQuote.innerHTML = `<strong>${esc(pendingPrompt.sender_name)} → ${esc(pendingPrompt.recipient_name)}:</strong> “${esc(pendingPrompt.body)}”`;
+    promptCard.hidden = false;
+  }
+
+  function renderState(state) {
+    if (!state) return;
+    syncEl.textContent = `● Live · auto-polling every 2s (${state.synced_at})`;
+
+    // Update recipient option labels without losing selection
+    const selectedRecipient = recipientSelect.value;
+    recipientSelect.innerHTML = state.team_statuses.map((p) => {
+      const statusText = p.clocked_off ? 'Clocked Off' : 'Clocked In';
+      const selected = p.key === selectedRecipient ? 'selected' : '';
+      return `<option value="${esc(p.key)}" ${selected}>${esc(p.name)} · ${esc(p.city)} (${statusText})</option>`;
+    }).join('');
+
+    // Update team availability cards
+    rosterEl.innerHTML = state.team_statuses.map((p) => {
+      const offClass = p.clocked_off ? 'msg-person-card--off' : '';
+      const statusPill = p.clocked_off ? 'Clocked Off' : 'Clocked In';
+      const subText = p.clocked_off
+        ? `Hold until ${esc(p.next_window)}`
+        : 'At work · incoming messages deliver immediately';
+      const btn = p.clocked_off
+        ? `<button type="submit" class="msg-btn-sm">Resume Shift / Clock In</button>`
+        : `<button type="submit" class="msg-btn-secondary msg-btn-sm">Clock Off</button>`;
+      return `
+        <article class="msg-person-card ${offClass}">
+          <div class="msg-person-top">
+            <div>
+              <strong>${esc(p.name)}</strong> · <span class="meta-line">${esc(p.city)}</span>
+              <div class="meta-line" style="font-size:.82rem;margin-top:2px;">${esc(p.clock)} · Shift ${esc(p.shift)}</div>
+            </div>
+            <span class="tag">${statusPill}</span>
+          </div>
+          <div class="meta-line" style="font-size:.82rem;">${subText}</div>
+          <form class="availability-form" data-team-key="${esc(p.key)}">
+            <input type="hidden" name="team_key" value="${esc(p.key)}">
+            ${btn}
+          </form>
+        </article>`;
+    }).join('');
+
+    // Viewer header & status
+    inboxHeadingEl.textContent = `${state.viewer.name}’s Inbox`;
+    viewerStatusTag.textContent = state.viewer.clocked_off ? 'Clocked Off' : 'Clocked In';
+    clockedOffNote.hidden = !state.viewer.clocked_off;
+    if (state.viewer.clocked_off) {
+      clockedOffNote.textContent = `${state.viewer.name} is clocked off until ${state.viewer.next_window}. Standard messages stay hidden until clock-in.`;
+    }
+
+    // Morning Digest section
+    const digest = state.digest_messages || [];
+    digestSection.hidden = digest.length === 0;
+    digestCountEl.textContent = String(digest.length);
+    digestListEl.innerHTML = digest.map((m) => `
+      <article class="msg-item" style="background:var(--card);">
+        <div class="msg-item-head">
+          <strong>From ${esc(m.sender_name)}</strong>
+          <span class="tag">Digest</span>
+        </div>
+        <p>“${esc(m.body)}”</p>
+        <p class="meta-line" style="font-size:.8rem;margin-top:6px;">${esc(m.delivery_note)}</p>
+      </article>
+    `).join('');
+
+    // Delivered Inbox messages (never includes status='held')
+    const delivered = state.delivered_messages || [];
+    if (delivered.length === 0 && digest.length === 0) {
+      inboxListEl.innerHTML = `<p class="meta-line">No messages in ${esc(state.viewer.name)}’s inbox.</p>`;
+    } else {
+      inboxListEl.innerHTML = delivered.map((m) => {
+        const urgentCls = m.urgent ? 'msg-item--urgent' : '';
+        const badge = m.urgent
+          ? `<span class="badge-urgent">URGENT</span>`
+          : `<span class="tag">Delivered</span>`;
+        return `
+          <article class="msg-item ${urgentCls}">
+            <div class="msg-item-head">
+              <strong>From ${esc(m.sender_name)}</strong>
+              ${badge}
+            </div>
+            <p>“${esc(m.body)}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">${esc(m.delivery_note)}</p>
+          </article>`;
+      }).join('');
+    }
+
+    // Sent messages (Outbox)
+    const sent = state.sent || [];
+    if (sent.length === 0) {
+      sentListEl.innerHTML = `<p class="meta-line">No sent messages from ${esc(state.viewer.name)} yet.</p>`;
+    } else {
+      sentListEl.innerHTML = sent.map((m) => {
+        let badge = `<span class="tag">Delivered</span>`;
+        if (m.status === 'held') {
+          badge = `<span class="tag">Held until shift</span>`;
+        } else if (m.status === 'digest') {
+          badge = `<span class="tag">Delivered in Morning Digest</span>`;
+        } else if (m.urgent) {
+          badge = `<span class="badge-urgent">URGENT · Delivered</span>`;
+        }
+        return `
+          <article class="msg-item">
+            <div class="msg-item-head">
+              <strong>To ${esc(m.recipient_name)}</strong>
+              ${badge}
+            </div>
+            <p>“${esc(m.body)}”</p>
+            <p class="meta-line" style="font-size:.8rem;margin-top:6px;">${esc(m.delivery_note)}</p>
+          </article>`;
+      }).join('');
+    }
+  }
+
+  async function pollState() {
+    if (isSending) return;
+    try {
+      const q = new URLSearchParams({ as: viewerKey, scenario: scenarioKey });
+      const res = await fetch(`${urls.state}?${q.toString()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      renderState(data);
+    } catch (_) {
+      // Keep polling quietly if a transient network glitch happens
+    }
+  }
+
+  async function postJson(url, payload) {
+    const q = new URLSearchParams({ scenario: scenarioKey });
+    const res = await fetch(`${url}?${q.toString()}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, as: viewerKey }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || 'Request failed.');
+    }
+    return data;
+  }
+
+  composeForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    isSending = true;
+    try {
+      const data = await postJson(urls.send, {
+        sender: senderSelect.value,
+        recipient: recipientSelect.value,
+        body: bodyInput.value,
+      });
+      if (data.action === 'ask_urgency') {
+        renderPrompt(data.pending);
+        showBanner('');
+      } else {
+        renderPrompt(null);
+        bodyInput.value = '';
+        showBanner(data.notice || 'Message sent.');
+        renderState(data.state);
+      }
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  confirmForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const submitter = ev.submitter;
+    const decision = submitter ? submitter.value : '';
+    if (decision === 'cancel') {
+      renderPrompt(null);
+      showBanner('Message cancelled.');
+      return;
+    }
+    if (!pendingPrompt) return;
+    isSending = true;
+    try {
+      const data = await postJson(urls.send, {
+        sender: pendingPrompt.sender_key,
+        recipient: pendingPrompt.recipient_key,
+        body: pendingPrompt.body,
+        decision,
+      });
+      renderPrompt(null);
+      bodyInput.value = '';
+      showBanner(data.notice || 'Message processed.');
+      renderState(data.state);
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  rosterEl.addEventListener('submit', async (ev) => {
+    const form = ev.target.closest('.availability-form');
+    if (!form) return;
+    ev.preventDefault();
+    const teamKey = form.dataset.teamKey || form.querySelector('input[name="team_key"]').value;
+    isSending = true;
+    try {
+      const data = await postJson(urls.availability, { team_key: teamKey });
+      showBanner(data.notice || '');
+      renderState(data.state);
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  resetForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    isSending = true;
+    try {
+      const data = await postJson(urls.reset, {});
+      renderPrompt(null);
+      bodyInput.value = '';
+      showBanner(data.notice || 'Messaging state reset.');
+      renderState(data.state);
+    } catch (err) {
+      showBanner(err.message, true);
+    } finally {
+      isSending = false;
+    }
+  });
+
+  // Live 2-second auto-polling + immediate refresh when switching back to tab
+  setInterval(pollState, 2000);
+  window.addEventListener('focus', pollState);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollState();
+  });
+})();
+</script>
 {% endblock %}
