@@ -243,17 +243,6 @@
         {% else %}
           <div class="meta-line" style="font-size:.82rem;">At work · incoming messages deliver immediately</div>
         {% endif %}
-        <form method="post"
-              class="availability-form"
-              data-team-key="{{ person.key }}"
-              action="{{ url_for('messages.toggle_availability', scenario=scenario) }}">
-          <input type="hidden" name="team_key" value="{{ person.key }}">
-          {% if person.clocked_off %}
-            <button type="submit" class="msg-btn-sm">Resume Shift / Clock In</button>
-          {% else %}
-            <button type="submit" class="msg-btn-secondary msg-btn-sm">Clock Off</button>
-          {% endif %}
-        </form>
       </article>
     {% endfor %}
   </div>
@@ -434,7 +423,6 @@
   const urls = {
     state: {{ url_for('messages.api_state') | tojson }},
     send: {{ url_for('messages.api_send') | tojson }},
-    availability: {{ url_for('messages.api_availability') | tojson }},
     reset: {{ url_for('messages.api_reset') | tojson }},
     readTemplate: {{ url_for('messages.api_set_read', message_id='__MSG_ID__') | tojson }},
     deleteTemplate: {{ url_for('messages.api_delete_inbox_message', message_id='__MSG_ID__') | tojson }},
@@ -512,16 +500,13 @@
       return `<option value="${esc(p.key)}" ${selected}>${esc(p.name)} · ${esc(p.city)} (${statusText})</option>`;
     }).join('');
 
-    // Update team availability cards
+    // Update team availability cards (read-only status)
     rosterEl.innerHTML = state.team_statuses.map((p) => {
       const offClass = p.clocked_off ? 'msg-person-card--off' : '';
       const statusPill = p.clocked_off ? 'Clocked Off' : 'Clocked In';
       const subText = p.clocked_off
         ? `Hold until ${esc(p.next_window)}`
         : 'At work · incoming messages deliver immediately';
-      const btn = p.clocked_off
-        ? `<button type="submit" class="msg-btn-sm">Resume Shift / Clock In</button>`
-        : `<button type="submit" class="msg-btn-secondary msg-btn-sm">Clock Off</button>`;
       return `
         <article class="msg-person-card ${offClass}">
           <div class="msg-person-top">
@@ -532,10 +517,6 @@
             <span class="tag">${statusPill}</span>
           </div>
           <div class="meta-line" style="font-size:.82rem;">${subText}</div>
-          <form class="availability-form" data-team-key="${esc(p.key)}">
-            <input type="hidden" name="team_key" value="${esc(p.key)}">
-            ${btn}
-          </form>
         </article>`;
     }).join('');
 
@@ -701,23 +682,6 @@
       renderPrompt(null);
       bodyInput.value = '';
       showBanner(data.notice || 'Message processed.');
-      renderState(data.state);
-    } catch (err) {
-      showBanner(err.message, true);
-    } finally {
-      isSending = false;
-    }
-  });
-
-  rosterEl.addEventListener('submit', async (ev) => {
-    const form = ev.target.closest('.availability-form');
-    if (!form) return;
-    ev.preventDefault();
-    const teamKey = form.dataset.teamKey || form.querySelector('input[name="team_key"]').value;
-    isSending = true;
-    try {
-      const data = await postJson(urls.availability, { team_key: teamKey });
-      showBanner(data.notice || '');
       renderState(data.state);
     } catch (err) {
       showBanner(err.message, true);

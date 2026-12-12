@@ -124,6 +124,59 @@ class MessageStore:
         conn.execute("UPDATE messages SET status = 'delivered' WHERE status = 'immediate'")
         conn.execute("UPDATE messages SET status = 'digest' WHERE status = 'morning'")
 
+        # Migrate legacy demo roster (london/Alex/Maya -> berlin/Luca/Sam) if present.
+        existing_rows = conn.execute(
+            "SELECT team_key, display_name, city, clocked_off, clocked_in_override FROM employee_status"
+        ).fetchall()
+        if existing_rows:
+            existing_map = {str(r["team_key"]): r for r in existing_rows}
+            needs_roster_sync = set(existing_map) != set(TEAMS_BY_KEY) or any(
+                str(existing_map[t.key]["display_name"]) != DEMO_NAMES[t.key]
+                or str(existing_map[t.key]["city"]) != t.city
+                for t in TEAMS
+                if t.key in existing_map
+            )
+            if needs_roster_sync:
+                conn.execute(
+                    "UPDATE messages SET sender_key = 'berlin', sender_name = 'Luca' WHERE sender_key = 'london'"
+                )
+                conn.execute(
+                    "UPDATE messages SET recipient_key = 'berlin', recipient_name = 'Luca', recipient_city = 'Berlin' "
+                    "WHERE recipient_key = 'london'"
+                )
+                conn.execute("UPDATE messages SET sender_name = 'Sam' WHERE sender_key = 'new_york' AND sender_name != 'Sam'")
+                conn.execute(
+                    "UPDATE messages SET recipient_name = 'Sam' WHERE recipient_key = 'new_york' AND recipient_name != 'Sam'"
+                )
+                now_utc = datetime.now(timezone.utc)
+                conn.execute("DELETE FROM employee_status")
+                for team in TEAMS:
+                    prev = existing_map.get(team.key) or (existing_map.get("london") if team.key == "berlin" else None)
+                    clocked_off = int(prev["clocked_off"]) if prev else 0
+                    clocked_in_override = int(prev["clocked_in_override"]) if prev else 0
+                    next_start = next_shift_start(team, now_utc)
+                    conn.execute(
+                        """
+                        INSERT INTO employee_status (
+                            team_key, display_name, city, zone, start_hour, end_hour,
+                            clocked_off, clocked_in_override, next_shift_iso, next_shift_label, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            team.key,
+                            DEMO_NAMES[team.key],
+                            team.city,
+                            team.zone,
+                            team.start_hour,
+                            team.end_hour,
+                            clocked_off,
+                            clocked_in_override,
+                            next_start.isoformat(),
+                            format_local_moment(next_start, team),
+                            now_utc.isoformat(),
+                        ),
+                    )
+
     def _seed_default_employees(self, conn: sqlite3.Connection) -> None:
         now_utc = datetime.now(timezone.utc)
         for team in TEAMS:
@@ -453,7 +506,8 @@ class MessageStore:
     def reset_messages(self) -> None:
         with self._connect() as conn:
             conn.execute("DELETE FROM messages")
-            conn.execute("UPDATE employee_status SET clocked_off = 0, clocked_in_override = 0")
+            conn.execute("DELETE FROM employee_status")
+            self._seed_default_employees(conn)
 
     @staticmethod
     def _row_to_dict(row: sqlite3.Row) -> dict[str, object]:

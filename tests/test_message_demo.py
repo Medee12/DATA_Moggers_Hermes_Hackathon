@@ -119,6 +119,9 @@ class MessageFlowTests(unittest.TestCase):
         self.assertIn("Signed in as Ana · Cluj-Napoca", ana_html)
         self.assertIn('value="Ana · Cluj-Napoca" readonly', ana_html)
         self.assertNotIn('<select id="sender"', ana_html)
+        self.assertNotIn('class="availability-form"', ana_html)
+        self.assertNotIn(">Clock Off<", ana_html)
+        self.assertNotIn(">Resume Shift / Clock In<", ana_html)
 
         # Spoofing sender="berlin" via API or HTML form is rejected
         bad_api = ana_client.post(
@@ -395,6 +398,68 @@ class MessageFlowTests(unittest.TestCase):
         self.assertEqual(len(held), 1)
         self.assertEqual(held[0]["body"], "Legacy queued item")
         self.assertEqual(store.list_inbox("cluj"), [])
+
+    def test_legacy_london_roster_migrates_to_berlin_and_sam(self):
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                conn.executescript(
+                    """
+                    CREATE TABLE employee_status (
+                        team_key TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL DEFAULT '',
+                        city TEXT NOT NULL DEFAULT '',
+                        zone TEXT NOT NULL DEFAULT '',
+                        start_hour INTEGER NOT NULL DEFAULT 9,
+                        end_hour INTEGER NOT NULL DEFAULT 17,
+                        clocked_off INTEGER NOT NULL DEFAULT 0,
+                        clocked_in_override INTEGER NOT NULL DEFAULT 0,
+                        next_shift_iso TEXT NOT NULL DEFAULT '',
+                        next_shift_label TEXT NOT NULL DEFAULT '',
+                        updated_at TEXT NOT NULL
+                    );
+                    INSERT INTO employee_status VALUES
+                        ('cluj', 'Ana', 'Cluj-Napoca', 'Europe/Bucharest', 9, 17, 0, 0, '', '', '2026-12-09T14:30:00+00:00'),
+                        ('london', 'Alex', 'London', 'Europe/London', 9, 17, 0, 0, '', '', '2026-12-09T14:30:00+00:00'),
+                        ('new_york', 'Maya', 'New York', 'America/New_York', 9, 17, 0, 0, '', '', '2026-12-09T14:30:00+00:00');
+                    CREATE TABLE messages (
+                        id TEXT PRIMARY KEY,
+                        sender_key TEXT NOT NULL,
+                        sender_name TEXT NOT NULL,
+                        recipient_key TEXT NOT NULL,
+                        recipient_name TEXT NOT NULL,
+                        recipient_city TEXT NOT NULL,
+                        body TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        urgent INTEGER NOT NULL DEFAULT 0,
+                        off_work INTEGER NOT NULL DEFAULT 0,
+                        next_window_label TEXT NOT NULL,
+                        next_window_iso TEXT NOT NULL,
+                        delivery_note TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    );
+                    INSERT INTO messages VALUES (
+                        'm1', 'london', 'Alex', 'cluj', 'Ana', 'Cluj-Napoca',
+                        'Old london ping', 'delivered', 0, 0, 'Thu 10 Dec · 09:00 EET',
+                        '2026-12-10T09:00:00+02:00', 'Delivered', '2026-12-09T14:30:00+00:00'
+                    );
+                    """
+                )
+
+        store = MessageStore(self.db_path)
+        names = store.get_team_names()
+        self.assertEqual(names, {"cluj": "Ana", "berlin": "Luca", "new_york": "Sam"})
+        inbox = store.list_inbox("cluj")
+        self.assertEqual(len(inbox), 1)
+        self.assertEqual(inbox[0]["sender_key"], "berlin")
+        self.assertEqual(inbox[0]["sender_name"], "Luca")
+
+        # Luca can now log in and see his own mailbox & send to Ana
+        resp = self.client.post(
+            "/messages/api/send?scenario=overlap",
+            json={"recipient": "cluj", "body": "Works after migration"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["state"]["viewer"]["key"], "berlin")
 
     def test_seed_demo_populates_consistent_employees_and_messages(self):
         store = seed_demo_data(db_path=self.db_path)
