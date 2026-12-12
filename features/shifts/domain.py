@@ -161,7 +161,7 @@ def _allocate_category_minutes(
         for key, part in DEFAULT_SIMULATED_SPLIT.items():
             breakdown[key] += part
         return breakdown
-    target = "message_windows" if source == "teams_web" else "browser_tabs"
+    target = "message_windows" if source == "message_window" else "browser_tabs"
     breakdown[target] += minutes
     return breakdown
 

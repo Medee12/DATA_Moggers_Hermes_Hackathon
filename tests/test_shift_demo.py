@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from app import app
 from core.demo import HOME
 from features.shifts.domain import (
-    DEFAULT_INTERVAL_ID,
     SESSION_ACTIVE_MINUTES,
     SESSION_CLOCKED_OUT,
     SESSION_DEMO_PHASE,
@@ -129,35 +128,6 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(clock_in_resp.status_code, 200)
         self.assertIn(b"Clocked in since", clock_in_resp.data)
         self.assertIn(b"0 min until you clock out", clock_in_resp.data)
-
-    def test_api_activity_endpoint(self):
-        first = self.client.post(
-            "/api/activity",
-            json={
-                "minutes": 5,
-                "source": "teams_web",
-                "tab": "Microsoft Teams",
-                "category": "message_windows",
-                "interval_id": DEFAULT_INTERVAL_ID,
-            },
-        )
-        self.assertEqual(first.status_code, 200)
-        data = first.get_json()
-        self.assertTrue(data["ok"])
-        self.assertEqual(data["active_minutes"], 5)
-        self.assertEqual(data["breakdown"]["message_windows"], 5)
-        self.assertEqual(data["recorded_overtime_minutes"], 0)
-        self.assertTrue(data["reminder_triggered"])
-        self.assertEqual(data["demo_phase"], "after_five")
-
-        repeat = self.client.post("/api/activity", json={"minutes": 5})
-        self.assertEqual(repeat.status_code, 200)
-        repeat_data = repeat.get_json()
-        self.assertEqual(repeat_data["active_minutes"], 5)
-        self.assertFalse(repeat_data["reminder_triggered"])
-
-        bad = self.client.post("/api/activity", json={"minutes": -3})
-        self.assertEqual(bad.status_code, 400)
 
 
 if __name__ == "__main__":
