@@ -8,11 +8,12 @@
   </div>
   <div class="time-controls">
     <div class="mode-controls" aria-label="Time mode">
-      <a class="mode-option {{ 'active' if scenario != 'real' else '' }}" href="{{ url_for('overview', scenario='planning') }}" {% if scenario != 'real' %}aria-current="true"{% endif %}>Demo time</a>
-      <a class="mode-option {{ 'active' if scenario == 'real' else '' }}" href="{{ url_for('overview', scenario='real') }}" {% if scenario == 'real' %}aria-current="true"{% endif %}>Real time</a>
+      <a class="mode-option {{ 'active' if scenario != 'real' else '' }}" href="{{ url_for('overview', scenario='planning', select_time=1) }}" {% if scenario != 'real' %}aria-current="true"{% endif %}>Demo time</a>
+      <a class="mode-option {{ 'active' if scenario == 'real' else '' }}" href="{{ url_for('overview', scenario='real', select_time=1) }}" {% if scenario == 'real' %}aria-current="true"{% endif %}>Real time</a>
     </div>
     {% if scenario != 'real' %}
   <form class="scenario-control" method="get">
+    <input type="hidden" name="select_time" value="1">
     <label for="scenario">Simulated demo time</label>
     <select name="scenario" id="scenario">
       {% for key, label in scenarios.items() if key != "real" %}

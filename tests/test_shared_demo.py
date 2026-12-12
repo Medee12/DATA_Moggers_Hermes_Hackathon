@@ -72,10 +72,54 @@ class SharedDemoTests(unittest.TestCase):
         page = self.client.post("/shifts/clock-out?scenario=overtime", follow_redirects=True).get_data(as_text=True)
         self.assertIn("Overtime stays at 20 min", page)
 
+    def test_demo_moment_and_message_flow_follow_profile_switches(self):
+        self.client.get("/?scenario=after_five&select_time=1")
+        self.client.post("/shifts/simulate?scenario=after_five")
+        self.client.post("/shifts/clock-out?scenario=after_five")
+        self.client.post("/logout?scenario=after_five")
+        self.client.post("/login?scenario=after_five", data={"account": "berlin"})
+
+        # Ana's 17:05 remains the same instant, which is 16:05 for Luca.
+        overview = self.client.get("/?scenario=after_five").get_data(as_text=True)
+        self.assertIn("16:05", overview)
+        shift = self.client.get("/shifts?scenario=after_five").get_data(as_text=True)
+        self.assertIn("<strong>16:05</strong>", shift)
+        planner = self.client.get("/planner?scenario=after_five").get_data(as_text=True)
+        self.assertIn("16:05 CET", planner)
+        handoff = self.client.get("/handoff?scenario=after_five").get_data(as_text=True)
+        self.assertIn("16:05 CET", handoff)
+        state = self.client.get("/messages/api/state?scenario=after_five").get_json()
+        self.assertTrue(state["viewer"]["clock"].startswith("16:05"))
+        self.assertTrue(next(p for p in state["team_statuses"] if p["key"] == "cluj")["clocked_off"])
+        result = self.client.post(
+            "/messages/api/send?scenario=after_five",
+            json={"sender": "berlin", "recipient": "cluj", "body": "Review tomorrow", "decision": "standard"},
+        ).get_json()
+        self.assertEqual(result["action"], "held")
+
+        self.client.post("/logout?scenario=after_five")
+        self.client.post("/login?scenario=after_five", data={"account": "cluj"})
+        shift = self.client.get("/shifts?scenario=after_five").get_data(as_text=True)
+        self.assertIn("<strong>17:05</strong>", shift)
+        self.assertIn(">Clock in</button>", shift)
+        self.client.get("/?scenario=morning&select_time=1")
+        self.client.post("/shifts/clock-in?scenario=morning")
+        state = self.client.get("/messages/api/state?scenario=morning").get_json()
+        self.assertEqual(len(state["digest_messages"]), 1)
+
+    def test_reselecting_a_scenario_uses_current_persons_schedule(self):
+        self.client.get("/?scenario=after_five&select_time=1")
+        self.client.post("/logout?scenario=after_five")
+        self.client.post("/login?scenario=after_five", data={"account": "berlin"})
+        page = self.client.get("/?scenario=after_five&select_time=1").get_data(as_text=True)
+        self.assertIn("17:05", page)
+        with self.client.session_transaction() as state:
+            self.assertEqual(state["demo_anchor"], "berlin")
+
     def test_real_time_mode_is_shared_and_demo_mode_can_be_restored(self):
         page = self.client.get("/?scenario=real").get_data(as_text=True)
         self.assertIn("Real-time workday", page)
-        self.assertIn('href="/?scenario=planning"', page)
+        self.assertIn('scenario=planning&amp;select_time=1', page)
         for path in ("/planner?scenario=real", "/shifts?scenario=real", "/messages?scenario=real"):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)

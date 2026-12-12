@@ -44,12 +44,17 @@ def shared_ui():
 
 @app.before_request
 def load_demo_account():
-    requested = request.args.get("scenario")
-    if requested is not None:
-        session["demo_phase"] = requested if requested in SCENARIOS else "overlap"
     key = session.get("account")
     g.team = next((team for team in TEAMS if team.key == key), None)
     g.first_name = DEMO_NAMES.get(key)
+    requested = request.args.get("scenario")
+    if requested is not None:
+        selected = requested if requested in SCENARIOS else "overlap"
+        if g.team and (selected != session.get("demo_phase") or request.args.get("select_time") == "1"):
+            session["demo_anchor"] = g.team.key
+        session["demo_phase"] = selected
+    anchor = session.get("demo_anchor")
+    g.clock_team = next((team for team in TEAMS if team.key == anchor), g.team)
     if g.team is None and request.endpoint not in (None, "login", "static"):
         return redirect(url_for("login", scenario=selected_scenario()))
 
@@ -62,8 +67,10 @@ def login():
             return render_template("login.html", teams=TEAMS, names=DEMO_NAMES,
                                    error="Choose one of the three demo accounts."), 400
         phase = selected_scenario()
+        anchor = session.get("demo_anchor") or key
         session.clear()
         session["account"] = key
+        session["demo_anchor"] = anchor
         session["demo_phase"] = phase
         return redirect(url_for("overview", scenario=selected_scenario()))
     return render_template("login.html", teams=TEAMS, names=DEMO_NAMES)
@@ -76,19 +83,25 @@ def reset_demo():
     account = session.get("account")
     session.clear()
     session["account"] = account
+    session["demo_anchor"] = account
     session["demo_phase"] = "planning"
     return redirect(url_for("overview"))
 
 
 @app.post("/logout")
 def logout():
+    phase = selected_scenario()
+    anchor = session.get("demo_anchor")
     session.clear()
-    return redirect(url_for("login", scenario=selected_scenario()))
+    session["demo_phase"] = phase
+    if anchor:
+        session["demo_anchor"] = anchor
+    return redirect(url_for("login", scenario=phase))
 
 
 @app.get("/")
 def overview():
-    now = get_snapshot(selected_scenario(), g.team)
+    now = get_snapshot(selected_scenario(), g.clock_team)
     live_time = datetime.now(timezone.utc).astimezone(ZoneInfo(g.team.zone))
     return render_template("overview.html", view=make_overview(now, g.team),
                            live_time=live_time.strftime("%H:%M:%S"))

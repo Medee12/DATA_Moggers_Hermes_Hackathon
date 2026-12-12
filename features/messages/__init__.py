@@ -38,7 +38,7 @@ def _get_store() -> MessageStore:
 
 def _resolve_now() -> datetime:
     phase = session.get("demo_phase") or request.args.get("scenario")
-    return get_snapshot(phase, g.team)
+    return get_snapshot(phase, g.clock_team)
 
 
 def _scenario_arg() -> str | None:
@@ -65,7 +65,7 @@ def _notify_desktop(title: str, message: str, urgent: bool = False) -> None:
 def _is_effective_clocked_off(store: MessageStore, team, now: datetime) -> bool:
     if store.is_clocked_off(team.key):
         return True
-    if team.key == "cluj" and session.get("shift_clocked_out") and not store.is_clocked_in_override("cluj"):
+    if team.key == g.team.key and session.get("shift_clocked_out") and not store.is_clocked_in_override(team.key):
         return True
     if is_on_shift(team, now):
         return False
@@ -210,7 +210,7 @@ def _toggle_employee_availability(store: MessageStore, now: datetime, team_key: 
 
     if currently_off:
         store.set_clocked_off(team_key, False, reference_moment=now, clocked_in_override=True)
-        if team_key == "cluj":
+        if team_key == g.team.key:
             session["shift_clocked_out"] = False
         released = store.release_held_messages(recipient_key=team_key)
         count = len(released)
@@ -229,7 +229,7 @@ def _toggle_employee_availability(store: MessageStore, now: datetime, team_key: 
         return {"clocked_off": False, "released_count": count, "notice": notice}
 
     store.set_clocked_off(team_key, True, reference_moment=now, clocked_in_override=False)
-    if team_key == "cluj":
+    if team_key == g.team.key:
         session["shift_clocked_out"] = True
     return {
         "clocked_off": True,
@@ -244,8 +244,8 @@ def index():
     store = _get_store()
     teams_by_key = {t.key: t for t in store.get_team_directory()}
 
-    if session.get("shift_clocked_out") and not store.is_clocked_off("cluj") and not store.is_clocked_in_override("cluj"):
-        store.set_clocked_off("cluj", True, reference_moment=now)
+    if session.get("shift_clocked_out") and not store.is_clocked_off(g.team.key) and not store.is_clocked_in_override(g.team.key):
+        store.set_clocked_off(g.team.key, True, reference_moment=now)
 
     viewer_key = _resolve_viewer(teams_by_key)
     state = _build_state(store, now, viewer_key)

@@ -2,7 +2,7 @@
 
 Golden Hour is a local workday demo for the Hermes Hackathon. It helps fictional colleagues in Cluj, Berlin and New York find time to meet, notice after-hours work and manage messages across time zones. The interface uses black and white.
 
-The starting employees, schedules and calendar events are fictional demo data. Shift-relative demo moments use the selected person's local schedule and time zone. The planner and messaging screens use local SQLite files to store changes during the demo. They run on each laptop and require no separate database installation.
+The starting employees, schedules and calendar events are fictional demo data. When you select a shift-relative demo moment, it uses that person's local schedule and time zone. Switching profiles keeps the same moment, shown in each person's local time. Select and update the demo time again to use the new person's schedule. The planner and messaging screens use local SQLite files to store changes during the demo. They run on each laptop and require no separate database installation.
 
 ## Run Golden Hour on your laptop in PyCharm
 

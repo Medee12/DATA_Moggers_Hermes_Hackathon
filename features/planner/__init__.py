@@ -92,7 +92,7 @@ def index():
     focus_enabled = bool(session.get("focus_enabled", False))
 
     phase = _active_phase()
-    snapshot = get_snapshot(phase, g.team)
+    snapshot = get_snapshot(phase, g.clock_team)
     search_start = resolve_search_start(phase, snapshot)
 
     result = plan_meeting_from_calendars(

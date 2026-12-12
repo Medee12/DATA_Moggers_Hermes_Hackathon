@@ -33,7 +33,7 @@ def _sync_messages_clock_state(team_key: str, *, clocked_off: bool, moment) -> N
 @bp.get("", strict_slashes=False)
 def index():
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
     session[SESSION_CLOCKED_OUT] = _get_store().is_clocked_off(g.team.key)
     view = build_shift_view(session, g.team, now, consume_reminder=True)
     session.modified = True
@@ -53,7 +53,7 @@ def simulate():
     if _get_store().is_clocked_off(g.team.key):
         abort(400, description="Clock in before simulating work.")
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
     _, shift_end = local_shift(g.team, now)
     minutes = max(0, int((now - shift_end).total_seconds() // 60))
     if minutes == 0:
@@ -74,7 +74,7 @@ def simulate():
 @bp.post("/clock-in")
 def clock_in():
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
     changed = apply_clock_in_to_state(session, g.team, now)
     if changed or _get_store().is_clocked_off(g.team.key):
         _sync_messages_clock_state(g.team.key, clocked_off=False, moment=now)
@@ -85,7 +85,7 @@ def clock_in():
 @bp.post("/clock-out")
 def clock_out():
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
     apply_clock_out_to_state(session, g.team, now)
     _sync_messages_clock_state(g.team.key, clocked_off=True, moment=now)
     session.modified = True

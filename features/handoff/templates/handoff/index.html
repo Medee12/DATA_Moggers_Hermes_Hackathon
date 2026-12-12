@@ -2,7 +2,8 @@
 {% block title %}Handoff{% endblock %}
 {% block content %}
 <header class="page-heading"><div><div class="date-line">Cluj-Napoca → New York</div><h1>Shift handoff</h1>
-  <p class="intro">Give the incoming engineer enough context to handle the next question.</p></div></header>
+  <p class="intro">Give the incoming engineer enough context to handle the next question.</p>
+  <p>{{ 'Current time' if scenario == 'real' else 'Demo time' }} · {{ demo_now.strftime('%a %d %b %Y, %H:%M %Z') }} · {{ g.team.city }}</p></div></header>
 <section class="feature-preview"><h2>Factory test · Case 042</h2>
   <div class="feature-metrics">
     <div><div class="eyebrow">Observed at 14:15 UTC</div><p>The test meter and line monitor both logged a short interruption.</p></div>
