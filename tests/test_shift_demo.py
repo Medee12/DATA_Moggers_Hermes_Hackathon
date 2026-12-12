@@ -10,6 +10,7 @@ from features.shifts.domain import (
     SESSION_DEMO_PHASE,
     SESSION_OVERTIME_MINUTES,
     apply_activity_to_state,
+    apply_clock_in_to_state,
     apply_clock_out_to_state,
     build_after_shift_interval,
     compute_overtime_minutes,
@@ -26,13 +27,18 @@ class ShiftDomainTests(unittest.TestCase):
         self.assertEqual(interval.end.strftime("%H:%M"), "17:05")
         self.assertEqual(compute_overtime_minutes(interval.start, after_five, clocked_out=False), 0)
 
-    def test_simulation_and_clock_out_are_idempotent(self):
+    def test_simulation_and_clock_in_out_are_idempotent(self):
         state = {}
         after_five = resolve_shift_moment("overlap", "after_five")
+
+        # Already clocked in initially; calling clock-in is an idempotent no-op.
+        self.assertFalse(apply_clock_in_to_state(state, HOME, after_five))
 
         first = apply_activity_to_state(state, HOME, moment=after_five)
         self.assertTrue(first["reminder_triggered"])
         self.assertEqual(state[SESSION_ACTIVE_MINUTES], 5)
+        self.assertEqual(sum(first["breakdown"].values()), 5)
+        self.assertEqual(first["breakdown"], {"work_apps": 2, "message_windows": 1, "browser_tabs": 2})
         self.assertEqual(state[SESSION_OVERTIME_MINUTES], 0)
         self.assertEqual(state[SESSION_DEMO_PHASE], "after_five")
 
@@ -59,6 +65,12 @@ class ShiftDomainTests(unittest.TestCase):
         self.assertEqual(state[SESSION_ACTIVE_MINUTES], 5)
         self.assertEqual(state[SESSION_OVERTIME_MINUTES], 5)
 
+        # Clocking back in resets the shift cycle cleanly.
+        self.assertTrue(apply_clock_in_to_state(state, HOME, after_five))
+        self.assertFalse(state[SESSION_CLOCKED_OUT])
+        self.assertEqual(state[SESSION_OVERTIME_MINUTES], 0)
+        self.assertEqual(state[SESSION_ACTIVE_MINUTES], 0)
+
 
 class ShiftRoutesTests(unittest.TestCase):
     def setUp(self):
@@ -70,6 +82,11 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertEqual(initial.status_code, 200)
         self.assertIn(b"Clocked in", initial.data)
         self.assertIn(b"0 min until you clock out", initial.data)
+        self.assertIn(b"Work apps", initial.data)
+        self.assertIn(b"Message windows", initial.data)
+        self.assertIn(b"Browser tabs", initial.data)
+        # Verify integration with Mede's updated base.html walkthrough nav.
+        self.assertIn(b"Next: Messages", initial.data)
 
         # POST then redirect shows the private reminder once.
         sim_resp = self.client.post("/shifts/simulate")
@@ -107,6 +124,12 @@ class ShiftRoutesTests(unittest.TestCase):
             self.assertEqual(sess[SESSION_ACTIVE_MINUTES], 5)
             self.assertEqual(sess[SESSION_OVERTIME_MINUTES], 5)
 
+        # Clocking back in resets clock-out state and overtime back to 0.
+        clock_in_resp = self.client.post("/shifts/clock-in", follow_redirects=True)
+        self.assertEqual(clock_in_resp.status_code, 200)
+        self.assertIn(b"Clocked in since", clock_in_resp.data)
+        self.assertIn(b"0 min until you clock out", clock_in_resp.data)
+
     def test_api_activity_endpoint(self):
         first = self.client.post(
             "/api/activity",
@@ -114,6 +137,7 @@ class ShiftRoutesTests(unittest.TestCase):
                 "minutes": 5,
                 "source": "teams_web",
                 "tab": "Microsoft Teams",
+                "category": "message_windows",
                 "interval_id": DEFAULT_INTERVAL_ID,
             },
         )
@@ -121,6 +145,7 @@ class ShiftRoutesTests(unittest.TestCase):
         data = first.get_json()
         self.assertTrue(data["ok"])
         self.assertEqual(data["active_minutes"], 5)
+        self.assertEqual(data["breakdown"]["message_windows"], 5)
         self.assertEqual(data["recorded_overtime_minutes"], 0)
         self.assertTrue(data["reminder_triggered"])
         self.assertEqual(data["demo_phase"], "after_five")

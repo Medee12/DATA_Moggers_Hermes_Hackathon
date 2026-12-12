@@ -6,6 +6,7 @@ from features.shifts.domain import (
     SESSION_DEMO_PHASE,
     SIMULATED_AFTER_SHIFT_MINUTES,
     apply_activity_to_state,
+    apply_clock_in_to_state,
     apply_clock_out_to_state,
     build_shift_view,
     resolve_shift_moment,
@@ -50,6 +51,15 @@ def simulate():
     return redirect(url_for("shifts.index", scenario=scenario))
 
 
+@bp.post("/shifts/clock-in")
+def clock_in():
+    scenario = _scenario_param()
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE))
+    apply_clock_in_to_state(session, g.team, now)
+    session.modified = True
+    return redirect(url_for("shifts.index", scenario=scenario))
+
+
 @bp.post("/shifts/clock-out")
 def clock_out():
     scenario = _scenario_param()
@@ -80,6 +90,9 @@ def api_activity():
     if not tab_title:
         tab_title = "Microsoft Teams (Web)"
     interval_id = str(payload.get("interval_id", DEFAULT_INTERVAL_ID)).strip() or DEFAULT_INTERVAL_ID
+    category = payload.get("category")
+    if category is not None:
+        category = str(category).strip()
 
     team = getattr(g, "team", None) or HOME
     now = resolve_shift_moment(request.args.get("scenario"), session.get(SESSION_DEMO_PHASE) or "after_five")
@@ -91,6 +104,7 @@ def api_activity():
         source=source,
         tab_title=tab_title,
         moment=now,
+        category=category,
     )
     session.modified = True
     return jsonify({
@@ -99,6 +113,7 @@ def api_activity():
         "clocked_in": not result["clocked_out"],
         "clocked_out": result["clocked_out"],
         "active_minutes": result["active_minutes"],
+        "breakdown": result["breakdown"],
         "recorded_overtime_minutes": result["overtime_minutes"],
         "reminder_triggered": result["reminder_triggered"],
         "reminder_fired": result["reminder_fired"],
