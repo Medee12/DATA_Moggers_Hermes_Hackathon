@@ -300,6 +300,11 @@ def build_shift_view(state: dict, team: Team, now: datetime, consume_reminder: b
     clocked_out = bool(state.get(SESSION_CLOCKED_OUT, False))
     active_minutes = int(state.get(SESSION_ACTIVE_MINUTES, 0) or 0)
     recorded_overtime = int(state.get(SESSION_OVERTIME_MINUTES, 0) or 0) if clocked_out else 0
+    clock_in_value = state.get(SESSION_CLOCK_IN_AT)
+    ongoing_overtime = None
+    if not clocked_out and clock_in_value:
+        clock_in_at = datetime.fromisoformat(clock_in_value)
+        ongoing_overtime = max(0, int((now - max(end, clock_in_at)).total_seconds() // 60))
 
     if consume_reminder:
         reminder_now = bool(state.pop(SESSION_REMINDER_PENDING, False))
@@ -351,6 +356,7 @@ def build_shift_view(state: dict, team: Team, now: datetime, consume_reminder: b
         "active_minutes": active_minutes,
         "breakdown": breakdown,
         "recorded_overtime_minutes": recorded_overtime,
+        "ongoing_overtime_minutes": ongoing_overtime,
         "reminder_now": reminder_now,
         "reminder_fired": reminder_fired,
         "reminder_message": reminder_message,

@@ -143,7 +143,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertIn(b">Clock in</button>", initial.data)
         self.assertNotIn(b">Simulate work until selected time</button>", initial.data)
         self.assertNotIn(b">Clock out</button>", initial.data)
-        self.assertIn(b"0 min until you clock out", initial.data)
+        self.assertIn(b"Clock in to start the shift", initial.data)
         self.assertIn(b"Work apps", initial.data)
         self.assertIn(b"Message windows", initial.data)
         self.assertIn(b"Browser tabs", initial.data)
@@ -160,6 +160,8 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertIn(b"Private in-app reminder", after_sim.data)
         self.assertNotIn(b">Simulate work until selected time</button>", after_sim.data)
         self.assertIn(b"<strong>5 min</strong>", after_sim.data)
+        self.assertIn(b"Overtime so far", after_sim.data)
+        self.assertIn(b"Will be recorded when you clock out", after_sim.data)
 
         # Refreshing / revisiting does not replay the reminder.
         refreshed = self.client.get("/shifts")
@@ -210,7 +212,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertNotIn(b">Clock in</button>", clock_in_resp.data)
         self.assertNotIn(b">Simulate work until selected time</button>", clock_in_resp.data)
         self.assertIn(b">Clock out</button>", clock_in_resp.data)
-        self.assertIn(b"0 min until you clock out", clock_in_resp.data)
+        self.assertIn(b"Will be recorded when you clock out", clock_in_resp.data)
         self.assertFalse(store.is_clocked_off("cluj"))
         self.assertEqual(len(store.list_messages(recipient_key="cluj", status="held")), 0)
         self.assertEqual(len(store.list_messages(recipient_key="cluj", status="digest")), 1)

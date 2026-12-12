@@ -59,9 +59,20 @@
       <p class="meta-line">{{ view.activity_tab if view.active_minutes > 0 else 'No post-shift activity yet' }}{% if view.active_minutes > 0 %} · {{ view.interval_label }}{% endif %}</p>
     </div>
     <div>
-      <div class="eyebrow">Recorded overtime</div>
+      <div class="eyebrow">{{ 'Recorded overtime' if view.clocked_out else 'Overtime so far' }}</div>
+      {% if view.clocked_out %}
       <strong>{{ view.recorded_overtime_minutes }} min</strong>
-      <p class="meta-line">{{ 'Recorded at clock-out' if view.clocked_out else '0 min until you clock out' }}</p>
+      <p class="meta-line">Recorded at clock-out</p>
+      {% elif view.not_started %}
+      <strong>0 min</strong>
+      <p class="meta-line">Clock in to start the shift</p>
+      {% elif view.ongoing_overtime_minutes is not none %}
+      <strong>{{ view.ongoing_overtime_minutes }} min</strong>
+      <p class="meta-line">Will be recorded when you clock out</p>
+      {% else %}
+      <strong>Unavailable</strong>
+      <p class="meta-line">The clock-in time is unavailable in this session.</p>
+      {% endif %}
     </div>
   </div>
 
@@ -96,8 +107,8 @@
     <p class="meta-line" style="margin-top: 14px;">Clock in to start the demo shift.</p>
   {% elif view.clocked_out %}
     <p class="meta-line" style="margin-top: 14px;">Clock-out recorded. Overtime stays at {{ view.recorded_overtime_minutes }} min and repeated clicks will not double-count. Click Clock in to start a fresh shift cycle.</p>
-  {% elif view.reminder_fired and not view.reminder_now %}
-    <p class="meta-line" style="margin-top: 14px;">Wrap-up reminder already delivered for this shift (not replayed on refresh).</p>
+  {% elif view.reminder_fired %}
+    <p class="meta-line" style="margin-top: 14px;">{{ 'Review your overtime, then clock out when ready.' if view.reminder_now else 'Wrap-up reminder already delivered for this shift (not replayed on refresh).' }}</p>
   {% elif scenario != "real" %}
     <p class="meta-line" style="margin-top: 14px;">Choose a demo time after your scheduled shift in Overview, then simulate work until that time.</p>
   {% endif %}
