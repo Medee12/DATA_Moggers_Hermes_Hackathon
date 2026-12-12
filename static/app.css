@@ -291,3 +291,43 @@ button:focus-visible, .feature-action:focus-visible { outline-color: #606060; }
 .mode-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .mode-option { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; border: 1px solid var(--ink); border-radius: 7px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .mode-option.active { background: var(--ink); color: white; }
+
+/* Overtime and workday comparison */
+.overtime-warning { border-left: 4px solid var(--ink); padding: 12px 16px; background: #ededed; margin-block: 12px; }
+.overtime-list { margin-block: 12px; padding-left: 24px; }
+.work-chart { display: grid; gap: 14px; margin-block: 16px; }
+.work-chart-row { border: 1px solid var(--rule); border-radius: 9px; padding: 14px; }
+.work-chart-metric { display: grid; grid-template-columns: 48px minmax(40px, 1fr) minmax(85px, auto); gap: 10px; align-items: center; margin-top: 8px; }
+.chart-track { display: block; height: 12px; background: #ededed; border-radius: 6px; overflow: hidden; }
+.chart-fill { display: block; height: 100%; background: #171717; }
+.chart-fill-time { background: #888; }
+
+/* A final report can be handed over without sharing private wellbeing metrics. */
+.factory-send-form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 18px; }
+.factory-send-form label { flex-basis: 100%; font-weight: 600; }
+.factory-send-form select { max-width: 100%; }
+.factory-history-heading { margin-top: 28px; }
+.factory-transfer { margin-top: 16px; padding: 18px; border: 1px solid var(--rule); border-radius: 9px; }
+.factory-transfer details { margin-block: 14px; }
+.factory-transfer summary { cursor: pointer; font-weight: 600; }
+.factory-transfer h4 { margin-top: 14px; }
+.factory-transfer ul { padding-left: 24px; }
+.factory-prompt { padding: 20px; margin-bottom: 24px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); }
+.factory-prompt h3 { margin-block: 10px; }
+.factory-prompt button { margin-top: 16px; }
+.factory-dialog { width: min(580px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 26px; border: 2px solid var(--ink); border-radius: 16px; color: var(--ink); background: var(--card); }
+.factory-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.factory-dialog h2 { margin-block: 12px; font-size: 1.5rem; }
+.factory-dialog .factory-send-form { display: grid; margin-bottom: 0; }
+.factory-dialog select { width: 100%; min-width: 0; }
+.factory-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+.factory-cancel { background: var(--card); color: var(--ink); }
+.factory-dialog button:disabled { opacity: .5; cursor: not-allowed; }
+.handoff-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; padding: 0; margin: 20px 0; list-style: none; }
+.handoff-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
+.handoff-step-number { display: grid; place-items: center; flex: 0 0 32px; height: 32px; background: var(--ink); color: white; border-radius: 50%; font-weight: 700; }
+.handoff-steps p { margin-top: 6px; color: var(--muted); font-size: .9rem; }
+.handoff-route { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px; background: var(--paper); border-radius: 10px; }
+.handoff-route div { display: grid; gap: 3px; }
+.handoff-route small { color: var(--muted); }
+.handoff-route > span { font-size: 1.8rem; }

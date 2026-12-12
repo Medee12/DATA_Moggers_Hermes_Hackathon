@@ -1,5 +1,13 @@
 # Golden Hour team plan
 
+## Current Factory Test flow
+
+Person 5's Factory Test is separate from Team updates. After an explicit clock-out, **My shift** links to the final report. Opening the report enables a prompt to choose another city company and send the completed tasks plus the fictional Factory Test incident, cause, next actions and responsible people. Private overtime and work-hour history are excluded. The sender can leave without waiting for confirmation.
+
+The handoff is an ordinary in-app message using the existing delivery policy. An off-duty recipient receives it upon clock-in; until then, only the sender sees its queued status. The recipient acknowledges receipt on **Handoff & report**, and both parties see the saved acknowledgment when reopening or refreshing that page. Other companies cannot view or acknowledge it. One handoff per sender and report day prevents duplicate sends. Global reset clears the handoffs and their messages together.
+
+For rehearsal, follow the current [README walkthrough](../README.md#try-the-current-app), including Ana → New York for immediate delivery and Sam → Berlin for next-shift delivery. The sections below retain the original kickoff plan; the README team-progress table describes the implemented app.
+
 ## Finish line for 10 AM
 
 Run one local Flask app on the presentation laptop. A judge can move a meeting, trigger a simulated after-hours reminder, clock out, and watch two routine messages wait until morning while one urgent alert gets through. Reset and repeat the same story in two minutes. The starter already has one-click profiles, three local clocks, a basic overlap calculation and four feature previews. The interactions below are the work for tonight.
