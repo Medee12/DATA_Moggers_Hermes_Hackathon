@@ -19,8 +19,8 @@ for feature in (shifts, planner, messages, handoff):
 
 NAV = (
     ("Overview", "overview"),
-    ("Shifts", "shifts.index"),
-    ("Golden hour", "planner.index"),
+    ("Team planner", "planner.index"),
+    ("My shift", "shifts.index"),
     ("Messages", "messages.index"),
     ("Handoff", "handoff.index"),
 )

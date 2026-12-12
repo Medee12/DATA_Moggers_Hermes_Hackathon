@@ -29,6 +29,18 @@
   </header>
   <main class="page" id="main">
     {% block content %}{% endblock %}
+    {% if g.team and request.endpoint != 'overview' %}
+      {% for label, endpoint in nav %}
+        {% if request.endpoint == endpoint %}
+          {% set next_label, next_endpoint = nav[loop.index % (nav|length)] %}
+          <nav class="walkthrough-nav" aria-label="Demo walkthrough">
+            <a class="feature-action" href="{{ url_for(next_endpoint, scenario=scenario) }}">
+              {{ 'Back to overview' if loop.last else 'Next: ' ~ next_label }} <span aria-hidden="true">→</span>
+            </a>
+          </nav>
+        {% endif %}
+      {% endfor %}
+    {% endif %}
   </main>
   <footer class="site-footer">Golden Hour &nbsp;·&nbsp; Hermes Hackathon &nbsp;·&nbsp; Simulated workday</footer>
 </body>
