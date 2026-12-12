@@ -7,12 +7,12 @@ A monochrome workday dashboard for the Hermes Hackathon. An engineer in Cluj can
 From the folder containing `app.py`, use PowerShell:
 
 ```powershell
-py -3 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [the local dashboard](http://127.0.0.1:5000/) in your browser. Keep the terminal open while using it. Press Ctrl+C to stop. After the first setup, only the last command is needed. If `py` is unavailable, use `python` on the first line. Use Python 3.10 or later.
+Open [the local dashboard](http://127.0.0.1:5000/) in your browser. Keep the terminal open while using it. Press Ctrl+C to stop. After the first setup, only the last command is needed. If your installation uses the Python launcher, `py -3` also works in place of `python` on the first line. Use Python 3.10 or later.
 
 On macOS or Linux:
 

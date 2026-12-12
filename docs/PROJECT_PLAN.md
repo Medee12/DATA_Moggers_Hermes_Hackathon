@@ -27,7 +27,27 @@ Each teammate owns one complete, clickable flow. Mede also owns the contracts an
 
 ## Working together with Git
 
-**Mede owns the release branch.** Keep the starter on local `Mede`. After Mede verifies that the local branch shares the GitHub repo’s real history and decides to share it, she can run `git push -u origin Mede`. The four teammates can then clone the repo and start from that exact commit. No one needs to change `main` to begin feature work.
+**Mede owns the integration branch.** The starter was committed locally before GitHub authentication. The configured `origin` points to the team's repo. When Mede is ready to publish from her own terminal, first check what is on GitHub:
+
+```sh
+git switch Mede
+git fetch origin
+git branch -r
+```
+
+If the fetch fails, sign in with the GitHub account that has access and repeat it. After a successful fetch, use the matching case:
+
+- **Empty remote** (no remote branches listed): the local starter is ready to push.
+- **Existing `origin/main`**: to make the starter a descendant of the team's existing work, run `git rebase --onto origin/main --root Mede` **once, before the first push of this independently created starter**. This changes only the local `Mede` history. If the default branch has another name, substitute that branch.
+- **Existing `origin/Mede`**: inspect its commits with `git log --oneline origin/Mede`. If this independently created starter should extend that work, use `origin/Mede` as the base in the one-time rebase above.
+
+If Git reports a conflict such as an existing README, edit the file to keep both teams' intended content, run `git add <resolved-file>`, then `git rebase --continue`. Use `git rebase --abort` to return to the original local starter if needed. Run the README's checks after resolving conflicts. When ready, publish only the integration branch:
+
+```sh
+git push -u origin Mede
+```
+
+Teammates can now branch from `origin/Mede`. If the GitHub repo was completely empty, this first published branch may become its default. Decide on `main` together before the eventual final pull request.
 
 **On each teammate’s laptop**, the feature owner opens a terminal in their clone. Here is the full example for Person 2. Substitute the corresponding feature name and person number for people 3–5.
 
