@@ -1,15 +1,102 @@
 {% extends "base.html" %}
 {% block title %}Golden hour{% endblock %}
 {% block content %}
-<header class="page-heading"><div><div class="date-line">Wednesday · All three teams</div><h1>Golden hour</h1>
-  <p class="intro">One shared window, shown on each team's clock.</p></div></header>
-<section class="feature-preview">
-  <h2>Shared working time</h2>
-  <div class="feature-metrics">
-    {% for city, start, end in slots %}
-    <div><div class="eyebrow">{{ city }}</div><strong>{{ start.strftime('%H:%M') }}–{{ end.strftime('%H:%M %Z') }}</strong></div>
-    {% else %}<p>No shared working window on this demo day.</p>{% endfor %}
+<header class="page-heading">
+  <div>
+    <div class="date-line">{{ demo_date }} · All three teams</div>
+    <h1>Golden hour planner</h1>
+    <p class="intro">First available {{ result.duration_minutes }}-minute meeting for Ana, Luca and Sam after {{ search_clock }}, keeping everyone inside their 09:00–17:00 shift.</p>
   </div>
-  <p class="meta-line">Schedule preview. Person 3 will add team selection and meeting duration.</p>
+</header>
+
+<div class="overview-grid">
+  <section class="hero-card" aria-labelledby="planner-slot-heading">
+    <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
+    <div class="eyebrow">First {{ result.duration_minutes }}-minute slot · {{ active_team.city }}</div>
+    <h2 id="planner-slot-heading">
+      {% if result.has_slot %}Recommended meeting{% else %}No slot available{% endif %}
+    </h2>
+    {% if result.has_slot and primary_slot %}
+      <div class="big-time">{{ primary_slot.labeled_range }}</div>
+      <p>{{ primary_slot.local_date }} · Every participant finishes by 17:00 local time.</p>
+      <div class="card-foot">
+        <span class="status-pill">
+          {% if result.focus_enabled %}Moved around Ana’s focus block{% else %}Earliest shared slot{% endif %}
+        </span>
+        <span>{{ result.duration_minutes }} min · 3 cities</span>
+      </div>
+    {% else %}
+      <div class="big-time">No 30-min fit</div>
+      <p>No {{ result.duration_minutes }}-minute window fits after {{ search_clock }} before shift end.</p>
+      <div class="card-foot">
+        <span class="status-pill">Outside golden hour</span>
+        <span>Try an earlier demo moment</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="shift-card" aria-labelledby="focus-block-heading">
+    <div class="eyebrow">Ana · Cluj-Napoca</div>
+    <h2 id="focus-block-heading">Focus time protection</h2>
+    <div class="big-time">{{ result.focus_label }}</div>
+    {% if result.focus_enabled %}
+      <p>Ana’s focus block is protected. Meetings skip 16:00–16:30 Cluj and move to the next open shared slot.</p>
+    {% else %}
+      <p>Protect Ana’s 16:00–16:30 Cluj focus block to push the three-city meeting forward automatically.</p>
+    {% endif %}
+    <div class="card-foot">
+      <span class="status-pill">{{ 'Focus block active' if result.focus_enabled else 'Focus block off' }}</span>
+      <form method="post" action="{{ url_for('planner.toggle_focus', scenario=scenario) }}">
+        <input type="hidden" name="scenario" value="{{ scenario }}">
+        {% if result.focus_enabled %}
+          <input type="hidden" name="focus_enabled" value="0">
+          <button type="submit">Remove Ana’s focus block</button>
+        {% else %}
+          <input type="hidden" name="focus_enabled" value="1">
+          <button type="submit">Add Ana’s focus block</button>
+        {% endif %}
+      </form>
+    </div>
+  </section>
+</div>
+
+<section class="feature-preview" aria-labelledby="cities-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Three local clocks</div>
+      <h2 id="cities-heading">Meeting time by participant</h2>
+    </div>
+    <span class="tag">{{ 'Focus block applied' if result.focus_enabled else 'No focus block' }}</span>
+  </div>
+
+  {% if result.has_slot %}
+    <div class="feature-metrics">
+      {% for item in result.local_slots %}
+        <div>
+          <div class="eyebrow">{{ item.participant }} · {{ item.city }}</div>
+          <strong>{{ item.labeled_range }}</strong>
+          <p class="meta-line">{{ item.local_date }} · Shift {{ item.shift_label }}</p>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="meta-line">
+      {% if result.focus_enabled %}
+        Ana’s {{ result.focus_label }} focus block is excluded, moving the meeting by 30 minutes across all three cities.
+      {% else %}
+        All three participants are on shift. Add Ana’s focus block above to move this meeting without crossing anyone’s 17:00 clock-out.
+      {% endif %}
+    </p>
+  {% else %}
+    <p><strong>No {{ result.duration_minutes }}-minute slot fits in the remaining shared working window.</strong></p>
+    <p class="meta-line">
+      Searching from {{ search_clock }} leaves too little shared time before Cluj clocks out at 17:00.
+      {% if result.shared_local_ranges %}
+        Daily three-city overlap on this workday is
+        {% for item in result.shared_local_ranges %}
+          {{ item.city }} {{ item.labeled_range }}{% if not loop.last %}, {% endif %}
+        {% endfor %}.
+      {% endif %}
+    </p>
+  {% endif %}
 </section>
 {% endblock %}
