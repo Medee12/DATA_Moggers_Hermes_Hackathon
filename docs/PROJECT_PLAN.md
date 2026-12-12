@@ -2,19 +2,21 @@
 
 Golden Hour helps a Siemens engineer see when colleagues in other time zones are working, leave on time, and hand over a task without prompting an off-duty colleague to check their phone. The hackathon version runs locally with fictional teams and a fixed demo day. The plan is a starting point the team can change together.
 
-The **golden hour** is the intersection of the selected teams’ working hours. A sun marks that window. **Quiet hours** belong to the recipient. **Overtime** is time actually worked beyond a scheduled shift. The UI uses black and white throughout. A reminder, an urgent message and a queued message should each have a text label so the distinction survives without color.
+Today the prototype shows the overlap between three fixed shifts, time remaining in a shift, a sample message and a sample handoff. The work below extends those previews. A **golden hour** will mean time all selected employees are working and available for a meeting. **Overtime** uses actual clocked work outside the employee’s schedule. The monochrome UI should label each reminder, queued item and top-priority alert in words.
 
 ## Five owners
 
-| Person | Local branch | Owned work | A judge should be able to… |
-| --- | --- | --- | --- |
-| **1 · Mede, lead** | `Mede` | Provide the runnable Flask app, shared clock and team fixtures, monochrome layout, overview, navigation, four feature entry points, documentation and integration. | Start the app, switch scenarios, and explain how three teams can see different local times at the same instant. |
-| **2 · Shifts** | `feature/shifts` | Implement clock-in, clock-out, a reminder near shift end and personal overtime in `features/shifts/`. | Clock an engineer in and out, see overtime in minutes, and repeat the demo without accidentally adding a second shift. |
-| **3 · Planner** | `feature/planner` | Build the team selector, shared-hours calculation and a demo meeting preview in `features/planner/`. | Pick two or three teams, see the same proposed slot in each city, and understand when there is no overlap. |
-| **4 · Messages** | `feature/messages` | Implement simulated delivery, quiet-time queuing and an explicit urgent exception in `features/messages/`. | Send a routine message to an off-duty recipient, see its next local delivery time, then compare an explicitly urgent message. |
-| **5 · Handoff** | `feature/handoff` | Build a short digest of the past 24 hours and a handoff acknowledged by the next shift in `features/handoff/`. | See what changed, who owns the next action, and whether the receiving colleague has accepted it. |
+Each person owns one screen and its demo check. The two work columns can go to separate agents on the owner’s laptop. Use the existing [agent prompts](AGENT_PROMPTS.md) for setup and file ownership, and give each agent the corresponding assignment below.
 
-Each teammate owns one complete, clickable flow. Mede also owns the contracts and merges. Agents A and B on each laptop take the two distinct assignments in [Agent prompts](AGENT_PROMPTS.md). The pages for people 2–5 in Mede’s base are starting points for those four owners.
+| Owner and branch | Python and demo data | Screen and interactions | Demo check |
+| --- | --- | --- | --- |
+| **1 · Mede** · `Mede` | Extend the shared fixtures with employee shifts, IANA time zones, country holiday dates and local focus windows. Supply the same employee schedule to Shifts, Planner and Messages. | Extend Overview to switch between a normal day, a focus block and a holiday. Show the selected employee’s local hours and calendar. Integrate the four feature screens. | Change the scenario once. Open Planner and Messages and verify that both still show the same employee calendar and date. |
+| **2 · Shifts** · `feature/shifts` | Record clock-in/out and actual overtime. Sum simulated foreground intervals for work apps, message windows and work tabs outside scheduled hours. Merge overlapping intervals and exclude idle time. | Show after-hours screen minutes by source and one private wrap-up notification when the demo threshold is reached. Offer clock-out and keep recorded overtime separate from screen minutes. | Simulate ten clocked minutes after shift end, six active and four idle. With a five-minute demo threshold, show six screen minutes, one reminder and ten overtime minutes at clock-out. |
+| **3 · Planner** · `feature/planner` | For each selected employee, remove national holidays on their local date and subtract focus windows from their shift. Convert the remaining intervals to UTC and intersect them. | Let the user pick employees and a meeting length. Mark a fitting slot with the sun and show it in every selected time zone. Explain when no slot fits. | On the normal day, request a 30-minute meeting. Block the first half of the shared hour and watch the slot move. Apply a holiday to one attendee and show why the group cannot meet that day. |
+| **4 · Messages** · `feature/messages` | Queue fictional email and Microsoft Teams items by recipient, priority and arrival time. Release routine items together at the next scheduled shift start, skipping days off and holidays. Deliver top-priority items immediately. | Build a recipient-local morning inbox with source, priority and release time. Let judges send either kind of item and advance to the next shift start. | Send a routine email, a routine Teams message and a top-priority alert after clock-out before a holiday. Only the alert interrupts. Both routine items appear together on the next working morning. |
+| **5 · Handoff and report** · `feature/handoff` | Summarize completed tasks for the employee’s local day. Compare today’s completed tasks per clocked hour with their previous three workdays. Use timestamped completions to find their busiest completion hour. Sum recorded overtime for today and the four-workday period. | Show completed work, best working times by the chosen measure, the comparison and clearly labeled overtime totals. Keep the existing handoff case and add a next-action acknowledgment. | Open the report, identify one completed task and its busiest hour, compare today’s rate with the three-day baseline and verify the overtime total from the daily entries. Acknowledge the next action. |
+
+People 2–5 can start with small local examples while Mede prepares the shared scenarios. Shifts supplies clocked intervals to the report. Handoff owns the sample task history. For the report, label the productivity measure as **completed tasks per clocked hour**. Show a tie if hours share the lead and “insufficient data” when a comparison has no clocked time.
 
 ## How the pieces fit together
 
@@ -67,7 +69,7 @@ Run the app using the README and test the person’s acceptance item in the tabl
 
 ## Combined demo once the features land
 
-1. Pick **Overlap** and show the same instant in each team’s local time. Plan a short conversation within the golden hour.
-2. Switch to **Closing**, hand over a task and clock out. Show who accepted the next action.
-3. Use **Overtime** to demonstrate the personal overtime counter and queue a routine message for an off-duty recipient. Show its recipient-local delivery time.
-4. Ask the receiving judge to identify the next action without contacting the person who clocked out. Count any after-hours interruptions during the demo. This is something the team can observe directly.
+1. Sign in as Ana and open Overview. Choose the normal day, then try the focus and holiday examples in Planner. Show how a meeting moves or disappears.
+2. Clock Ana in. At shift end, play the simulated work-tab activity and idle period. Show the private reminder, clock out and read the recorded overtime.
+3. Before Ana’s next workday, send her a routine email, a routine Teams update and a top-priority alert. Advance the demo clock to her next scheduled start and open the morning batch. Count how many items interrupted her time off.
+4. Open Ana’s daily report. Point to a completed task, the hour with the most completions, the three-day comparison and total overtime. Hand off the next action so the next shift can continue.

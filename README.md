@@ -43,7 +43,21 @@ Choose **Continue as Ana** (Cluj-Napoca) for the walkthrough below. Luca (Berlin
 2. Select **Five minutes to clock-out** and click **Show**. The line moves to 16:55. Follow **View shift** to check the time remaining.
 3. Return to **Overview**, select **Twenty minutes after shift**, then **Show**. The shared window has closed. Open **Messages** to see a routine update held until the next workday. The **Handoff** tab contains a sample engineering case.
 
-The overview, time-zone calculations, scenario selector, navigation and four read-only feature previews work in this starter. Clock-in/out actions, meeting selection, message composition, actual overtime calculations and handoff acknowledgment are the four teammates' next deliverables. All notification and blocking examples concern this demo app. Data and sample cases are fictional.
+The starter has working local clocks, a basic shift overlap and four read-only feature previews. The Messages preview uses one sample recipient and the Handoff page shows a sample case.
+
+## What we plan to build
+
+Each person owns one demo flow. All five use fictional data on the same laptop.
+
+| Owner | Planned demo |
+| --- | --- |
+| 1 · Mede | Switch between a normal day, a focus block and a national holiday. Show each employee’s local schedule and which calendar applies. Connect the four feature pages to the same scenario. |
+| 2 · Shifts | Clock in and out. See active minutes in simulated work apps, message windows and browser tabs after shift end. A private reminder offers a chance to wrap up. |
+| 3 · Planner | Pick employees and find a golden hour that respects their shifts, time zones, national holidays and focus windows. See the slot in each person’s local time. |
+| 4 · Messages | Batch routine email and Microsoft Teams messages into the recipient’s start-of-workday inbox. Only top-priority items interrupt quiet time. |
+| 5 · Handoff and report | Review completed work, best working hours, productivity compared with the last three workdays and total overtime. Hand the next task to a colleague. |
+
+See the [team plan](docs/PROJECT_PLAN.md) for what each owner builds and how to demonstrate it.
 
 ## How the code works
 
