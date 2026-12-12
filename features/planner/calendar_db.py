@@ -21,14 +21,19 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 _PLANNER_DIR = Path(__file__).resolve().parent
 SEED_FILE = _PLANNER_DIR / "seed_calendars.json"
 SAMPLE_DIR = _PLANNER_DIR / "sample_calendars"
+SEED_SCHEMA_VERSION = 2
 
 COMMON_TIMEZONES: tuple[tuple[str, str], ...] = (
     ("Europe/Bucharest", "Cluj-Napoca / Bucharest (EET)"),
     ("Europe/Berlin", "Berlin (CET)"),
+    ("Europe/Amsterdam", "Amsterdam (CET)"),
+    ("Europe/Dublin", "Dublin (GMT)"),
     ("Europe/London", "London (GMT)"),
     ("Europe/Madrid", "Madrid (CET)"),
     ("Europe/Paris", "Paris (CET)"),
+    ("America/Sao_Paulo", "São Paulo (BRT)"),
     ("America/New_York", "New York (EST)"),
+    ("America/Toronto", "Toronto (EST)"),
     ("America/Chicago", "Chicago (CST)"),
     ("America/Los_Angeles", "Los Angeles (PST)"),
     ("Asia/Tokyo", "Tokyo (JST)"),
@@ -66,10 +71,14 @@ _CITY_TIMEZONE_HINTS = {
     "cluj": "Europe/Bucharest",
     "bucharest": "Europe/Bucharest",
     "berlin": "Europe/Berlin",
+    "amsterdam": "Europe/Amsterdam",
+    "dublin": "Europe/Dublin",
     "london": "Europe/London",
     "madrid": "Europe/Madrid",
     "paris": "Europe/Paris",
+    "sao_paulo": "America/Sao_Paulo",
     "new_york": "America/New_York",
+    "toronto": "America/Toronto",
     "ny": "America/New_York",
     "tokyo": "Asia/Tokyo",
 }
@@ -190,34 +199,58 @@ def _parse_iso_datetime(value: str, default_zone: ZoneInfo) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
-def _seed_into_connection(conn: sqlite3.Connection) -> None:
+def _seed_into_connection(
+    conn: sqlite3.Connection,
+    *,
+    only_missing: bool = False,
+    backfill_events: bool = False,
+) -> None:
     entries = json.loads(SEED_FILE.read_text(encoding="utf-8"))
     now_iso = datetime.now(timezone.utc).isoformat()
+    existing_map = {
+        str(row["person_key"]): int(row["id"])
+        for row in conn.execute("SELECT id, person_key FROM calendars").fetchall()
+    } if (only_missing or backfill_events) else {}
     for entry in entries:
         zone = _validate_timezone(entry["timezone"])
-        cur = conn.execute(
-            """
-            INSERT INTO calendars (
-                person_key, name, city, timezone,
-                shift_start_hour, shift_end_hour, is_default, source, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                entry["person_key"],
-                entry["name"],
-                entry["city"],
-                entry["timezone"],
-                int(entry.get("shift_start_hour", 9)),
-                int(entry.get("shift_end_hour", 17)),
-                1 if entry.get("is_default", True) else 0,
-                "seed",
-                now_iso,
-            ),
-        )
-        cal_id = cur.lastrowid
+        if entry["person_key"] in existing_map:
+            if not backfill_events:
+                continue
+            cal_id = existing_map[entry["person_key"]]
+        else:
+            cur = conn.execute(
+                """
+                INSERT INTO calendars (
+                    person_key, name, city, timezone,
+                    shift_start_hour, shift_end_hour, is_default, source, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    entry["person_key"],
+                    entry["name"],
+                    entry["city"],
+                    entry["timezone"],
+                    int(entry.get("shift_start_hour", 9)),
+                    int(entry.get("shift_end_hour", 17)),
+                    1 if entry.get("is_default", True) else 0,
+                    "seed",
+                    now_iso,
+                ),
+            )
+            cal_id = int(cur.lastrowid)
         for ev in entry.get("events", []):
             start_utc = _parse_iso_datetime(ev["start"], zone)
             end_utc = _parse_iso_datetime(ev["end"], zone)
+            if backfill_events:
+                exists = conn.execute(
+                    """
+                    SELECT 1 FROM calendar_events
+                    WHERE calendar_id = ? AND title = ? AND start_utc = ? AND end_utc = ?
+                    """,
+                    (cal_id, ev["title"], start_utc.isoformat(), end_utc.isoformat()),
+                ).fetchone()
+                if exists:
+                    continue
             conn.execute(
                 """
                 INSERT INTO calendar_events (
@@ -238,7 +271,7 @@ def _seed_into_connection(conn: sqlite3.Connection) -> None:
 
 
 def init_db(db_path: str | Path | None = None) -> None:
-    """Create the mock calendar SQLite schema and seed default calendars if empty."""
+    """Create the mock calendar SQLite schema and ensure default calendars are seeded."""
     with _connect(db_path) as conn:
         conn.executescript(
             """
@@ -287,12 +320,19 @@ def init_db(db_path: str | Path | None = None) -> None:
                 "ALTER TABLE calendar_events ADD COLUMN meeting_group_id TEXT NOT NULL DEFAULT ''"
             )
         count = conn.execute("SELECT COUNT(*) FROM calendars").fetchone()[0]
+        schema_ver = int(conn.execute("PRAGMA user_version").fetchone()[0])
         if count == 0:
             _seed_into_connection(conn)
+            conn.execute(f"PRAGMA user_version = {SEED_SCHEMA_VERSION}")
+        elif schema_ver < SEED_SCHEMA_VERSION:
+            _seed_into_connection(conn, only_missing=True, backfill_events=True)
+            conn.execute(f"PRAGMA user_version = {SEED_SCHEMA_VERSION}")
+        else:
+            _seed_into_connection(conn, only_missing=True)
 
 
 def reset_db(db_path: str | Path | None = None) -> None:
-    """Restore the mock calendar database to the default Ana, Luca, and Sam seed."""
+    """Restore the mock calendar database to the default 8-person team seed."""
     init_db(db_path)
     with _connect(db_path) as conn:
         conn.execute("DELETE FROM calendar_events")

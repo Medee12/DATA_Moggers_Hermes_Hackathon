@@ -54,10 +54,10 @@ class HandoffIntegrationTests(unittest.TestCase):
         page = self.client.get("/handoff?scenario=morning").get_data(as_text=True)
         self.assertIn("Wednesday, 09 December 2026", page)
         self.assertIn("<strong>5 min</strong>", page)
-        self.assertIn("Reviewed the turbine cooling test.", page)
+        self.assertIn("Shipped idempotency keys for the checkout webhook handler (PR #412).", page)
         self.assertIn("12:00–13:00", page)
         self.assertIn("Previous three workdays averaged 1.7 tasks per day", page)
-        self.assertIn("-40%", page)
+        self.assertIn("+20%", page)
         self.assertIn("Routine messages held", page)
         self.assertIn("<strong>2</strong>", page)
         self.assertIn("Urgent messages delivered", page)
@@ -106,6 +106,47 @@ class HandoffIntegrationTests(unittest.TestCase):
         with patch("features.handoff.get_snapshot", return_value=datetime(2030, 1, 1, tzinfo=timezone.utc)):
             page = self.client.get("/handoff?scenario=real").get_data(as_text=True)
         self.assertIn("No updates in the last 24 hours", page)
+
+    def test_send_handoff_and_report_to_selected_countries_respects_holidays_and_ack(self):
+        # Switch to Thursday, 26 Nov 2026 (US Thanksgiving: Sam in NY is off; Luca in Berlin is on shift).
+        self.client.get("/?date=2026-11-26&scenario=overlap&select_time=1")
+
+        resp = self.client.post(
+            "/handoff/send?scenario=overlap",
+            data={
+                "recipients": ["berlin", "new_york"],
+                "fact": "Payments load test passed 3x peak traffic.",
+                "next_action": "Watch checkout latency after US market open.",
+                "include_report": "1",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Luca (Berlin: delivered now)", html)
+        self.assertIn("Sam (New York: held until Fri 27 Nov · 09:00 EST — Thanksgiving Day (United States))", html)
+        self.assertIn("Payments load test passed 3x peak traffic.", html)
+        self.assertIn("Daily report (Thu 26 Nov): 1 task completed", html)
+        self.assertIn("Luca · Berlin", html)
+        self.assertIn("Sam · New York", html)
+
+        # Verify Messages delivery: delivered to Luca immediately, held for Sam on Thanksgiving.
+        store = MessageStore(self.db_path)
+        self.assertEqual(len(store.list_inbox("berlin")), 1)
+        self.assertIn("[Handoff & Report] Payments load test passed 3x peak traffic.", store.list_inbox("berlin")[0]["body"])
+        self.assertEqual(store.list_inbox("new_york"), [])
+        self.assertEqual(len(store.list_messages(status="held", recipient_key="new_york")), 1)
+
+        # Luca logs in and acknowledges Ana's shared handoff (id=1000).
+        self.client.post("/logout")
+        self.client.post("/login", data={"account": "berlin"})
+        ack_resp = self.client.post("/handoff/acknowledge/1000?scenario=overlap", follow_redirects=True)
+        self.assertEqual(ack_resp.status_code, 200)
+        self.assertIn("Acknowledged by Luca", ack_resp.get_data(as_text=True))
+
+        # Demo reset clears shared handoffs too.
+        self.client.post("/demo/reset")
+        self.assertEqual(store.list_shared_handoffs(), [])
 
 
 if __name__ == "__main__":

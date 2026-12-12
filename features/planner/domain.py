@@ -10,16 +10,22 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from core.demo import HOME, TEAMS, Team, local_shift, shared_window
+from core.demo import (
+    DEMO_NAMES,
+    HOME,
+    TEAMS,
+    Team,
+    holiday_for,
+    local_shift,
+    non_working_reason,
+    shared_window,
+    weekend_for,
+)
 from features.planner.calendar_db import CalendarProfile
 
 MEETING_DURATION_MINUTES = 30
 ALLOWED_DURATIONS = (15, 30, 45, 60)
-PARTICIPANTS = {
-    "cluj": "Ana",
-    "berlin": "Luca",
-    "new_york": "Sam",
-}
+PARTICIPANTS = DEMO_NAMES
 ANA_TEAM_KEY = HOME.key
 ANA_FOCUS_START = time(16, 0)
 ANA_FOCUS_END = time(16, 30)
@@ -310,6 +316,10 @@ class CalendarDaySummary:
     def has_holiday(self) -> bool:
         return any(item.enabled and item.kind == "holiday" for item in self.events)
 
+    @property
+    def has_weekend(self) -> bool:
+        return any(item.enabled and item.kind == "weekend" for item in self.events)
+
 
 @dataclass(frozen=True)
 class SlotOption:
@@ -421,6 +431,11 @@ def find_available_slots(
 
     blocked: list[tuple[datetime, datetime]] = []
     for profile in calendars:
+        team = _profile_to_team(profile)
+        if non_working_reason(team, aware_start):
+            zone = ZoneInfo(profile.timezone)
+            day_start = datetime.combine(aware_start.astimezone(zone).date(), time.min, zone)
+            blocked.append((day_start, day_start + timedelta(days=1)))
         for ev in profile.events:
             if ev.enabled:
                 blocked.append((ev.start_utc, ev.end_utc))
@@ -476,6 +491,35 @@ def plan_meeting_from_calendars(
         day_start = datetime.combine(shift_start.date(), time.min, zone)
         day_end = day_start + timedelta(days=1)
         local_events: list[LocalCalendarEvent] = []
+        team = _profile_to_team(profile)
+        country_holiday = holiday_for(team, aware_start)
+        weekend_label = weekend_for(team, aware_start)
+        if country_holiday:
+            local_events.append(
+                LocalCalendarEvent(
+                    id=0,
+                    title=country_holiday,
+                    kind="holiday",
+                    start=day_start,
+                    end=day_end,
+                    enabled=True,
+                    is_all_day=True,
+                    description="National public holiday — automatically off duty.",
+                )
+            )
+        elif weekend_label:
+            local_events.append(
+                LocalCalendarEvent(
+                    id=0,
+                    title=weekend_label,
+                    kind="weekend",
+                    start=day_start,
+                    end=day_end,
+                    enabled=True,
+                    is_all_day=True,
+                    description="Non-working weekend day — no shifts scheduled.",
+                )
+            )
         for ev in profile.events:
             ev_start = ev.start_utc.astimezone(zone)
             ev_end = ev.end_utc.astimezone(zone)

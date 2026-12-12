@@ -16,7 +16,13 @@ from flask import (
     url_for,
 )
 
-from core.demo import HOME, get_snapshot
+from core.demo import (
+    HOME,
+    Team,
+    get_snapshot,
+    non_working_reason,
+    parse_demo_date,
+)
 from features.planner.calendar_db import (
     COMMON_TIMEZONES,
     SAMPLE_CATALOG,
@@ -92,7 +98,7 @@ def index():
     focus_enabled = bool(session.get("focus_enabled", False))
 
     phase = _active_phase()
-    snapshot = get_snapshot(phase, g.clock_team)
+    snapshot = get_snapshot(phase, g.clock_team, getattr(g, "demo_date", None))
     search_start = resolve_search_start(phase, snapshot)
 
     result = plan_meeting_from_calendars(
@@ -177,6 +183,11 @@ def update_filter():
         return _redirect_planner()
 
     session["planner_selected"] = chosen
+    raw_plan_date = (request.form.get("plan_date") or "").strip()
+    if raw_plan_date:
+        session["demo_date"] = parse_demo_date(raw_plan_date).isoformat()
+        if session.get("demo_phase") in (None, "real", "holiday_ro"):
+            session["demo_phase"] = "overlap"
     try:
         duration = int(request.form.get("duration", MEETING_DURATION_MINUTES))
     except ValueError:
@@ -320,6 +331,17 @@ def create_meeting():
     blocked_by_person = {}
     if bool(session.get("focus_enabled", False)) and ANA_TEAM_KEY in chosen_keys:
         blocked_by_person[ANA_TEAM_KEY] = (ana_focus_block(start_utc), "Ana's focus block")
+    cal_by_key = {cal.person_key: cal for cal in all_calendars}
+    for key in chosen_keys:
+        cal = cal_by_key.get(key)
+        if cal is None:
+            continue
+        team = Team(cal.person_key, cal.city, cal.timezone, cal.shift_start_hour, cal.shift_end_hour)
+        off_reason = non_working_reason(team, start_utc)
+        if off_reason:
+            zone = ZoneInfo(cal.timezone)
+            day_start = start_utc.astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
+            blocked_by_person[key] = ((day_start, day_start.replace(hour=23, minute=59)), off_reason)
 
     try:
         _, booked_profiles = schedule_meeting(
@@ -418,5 +440,5 @@ def reset_calendars():
     session.pop("planner_duration", None)
     session.pop("planner_full_day", None)
     session["focus_enabled"] = False
-    _set_notice("Reset mock calendar database to the default Ana, Luca, and Sam calendars.")
+    _set_notice("Reset calendar database to the default 8-person engineering team calendars.")
     return _redirect_planner()

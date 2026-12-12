@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
 
-from core.demo import local_shift
+from core.demo import holiday_for, local_shift, next_working_shift_start, non_working_reason
 from features.messages import _get_store
 from features.shifts.domain import (
     DEFAULT_INTERVAL_ID,
@@ -37,7 +37,7 @@ def _sync_messages_clock_state(team_key: str, *, clocked_off: bool, moment) -> N
 @bp.get("", strict_slashes=False)
 def index():
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team, getattr(g, "demo_date", None))
     store = _get_store()
     session[SESSION_CLOCKED_OUT] = store.is_clocked_off(g.team.key)
     saved_clock_in = store.get_active_shift(g.team.key)
@@ -45,6 +45,15 @@ def index():
         session[SESSION_CLOCK_IN_AT] = saved_clock_in
     not_started = not session[SESSION_CLOCKED_OUT] and not store.is_clocked_in_override(g.team.key)
     view = build_shift_view(session, g.team, now, consume_reminder=True)
+    holiday_name = holiday_for(g.team, now)
+    off_reason = non_working_reason(g.team, now)
+    view["holiday_name"] = holiday_name
+    view["off_reason"] = off_reason
+    view["next_working_label"] = (
+        f"{next_working_shift_start(g.team, now):%a %d %b · %H:%M %Z}"
+        if off_reason
+        else None
+    )
     view["not_started"] = not_started
     clock_in_value = session.get(SESSION_CLOCK_IN_AT)
     activity_start = max(view["end"], datetime.fromisoformat(clock_in_value)) if clock_in_value else view["end"]
@@ -66,7 +75,7 @@ def simulate():
     if not _get_store().is_clocked_in_override(g.team.key):
         abort(400, description="Clock in before simulating work.")
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team, getattr(g, "demo_date", None))
     _, shift_end = local_shift(g.team, now)
     clock_in_value = session.get(SESSION_CLOCK_IN_AT)
     activity_start = max(shift_end, datetime.fromisoformat(clock_in_value)) if clock_in_value else shift_end
@@ -89,7 +98,7 @@ def simulate():
 @bp.post("/clock-in")
 def clock_in():
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team, getattr(g, "demo_date", None))
     store = _get_store()
     if not store.is_clocked_in_override(g.team.key):
         apply_clock_in_to_state(session, g.team, now)
@@ -107,7 +116,7 @@ def clock_out():
     if not store.is_clocked_in_override(g.team.key):
         abort(400, description="Clock in before clocking out.")
     scenario = _scenario_param()
-    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team)
+    now = resolve_shift_moment(scenario, session.get(SESSION_DEMO_PHASE), g.clock_team, getattr(g, "demo_date", None))
     saved_clock_in = store.get_active_shift(g.team.key)
     if saved_clock_in and not session.get(SESSION_CLOCK_IN_AT):
         session[SESSION_CLOCK_IN_AT] = saved_clock_in

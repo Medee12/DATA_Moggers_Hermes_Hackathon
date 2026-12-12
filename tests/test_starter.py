@@ -8,7 +8,10 @@ from core.demo import get_snapshot, make_overview
 class SharedTimeTests(unittest.TestCase):
     def test_same_instant_across_three_cities(self):
         view = make_overview(get_snapshot("overlap"))
-        self.assertEqual([r["clock"] for r in view["rows"]], ["16:30", "15:30", "09:30"])
+        self.assertEqual(
+            [r["clock"] for r in view["rows"]],
+            ["16:30", "15:30", "09:30", "16:30", "14:30", "15:30", "11:30", "09:30"],
+        )
         self.assertEqual(view["overlap_label"], "16:00–17:00")
         self.assertTrue(view["in_overlap"])
 
@@ -39,6 +42,11 @@ class PageTests(unittest.TestCase):
             ("cluj", "Cluj-Napoca", "16:30", "16:00–17:00", 30),
             ("berlin", "Berlin", "15:30", "15:00–16:00", 90),
             ("new_york", "New York", "09:30", "09:00–10:00", 450),
+            ("cluj_radu", "Cluj-Napoca", "16:30", "16:00–17:00", 30),
+            ("dublin", "Dublin", "14:30", "14:00–15:00", 150),
+            ("amsterdam", "Amsterdam", "15:30", "15:00–16:00", 90),
+            ("sao_paulo", "São Paulo", "11:30", "11:00–12:00", 330),
+            ("toronto", "Toronto", "09:30", "09:00–10:00", 450),
         ):
             page = guest.post("/login", data={"account": key}, follow_redirects=True)
             self.assertIn(f'Timeline in {city} time. The vertical line marks {clock}', page.get_data(as_text=True))

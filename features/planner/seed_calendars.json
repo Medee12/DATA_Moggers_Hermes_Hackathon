@@ -9,18 +9,35 @@
     "is_default": true,
     "events": [
       {
+        "title": "Black Friday load-test prep",
+        "start": "2026-11-26T10:30:00",
+        "end": "2026-11-26T11:30:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Verify payments-api 3x peak capacity while US is off for Thanksgiving."
+      },
+      {
+        "title": "Checkout scaling focus",
+        "start": "2026-11-26T13:30:00",
+        "end": "2026-11-26T14:30:00",
+        "kind": "focus",
+        "enabled": true
+      },
+      {
         "title": "Daily standup",
         "start": "2026-12-09T09:30:00",
         "end": "2026-12-09T10:00:00",
         "kind": "meeting",
-        "enabled": true
+        "enabled": true,
+        "description": "EU backend squad sync on v2.4 release blockers."
       },
       {
-        "title": "Backend review",
+        "title": "Backend architecture review",
         "start": "2026-12-09T11:00:00",
         "end": "2026-12-09T12:00:00",
         "kind": "meeting",
-        "enabled": true
+        "enabled": true,
+        "description": "Review idempotency keys and billing_events DB indexes."
       },
       {
         "title": "Lunch & quiet prep",
@@ -34,7 +51,8 @@
         "start": "2026-12-09T16:00:00",
         "end": "2026-12-09T16:30:00",
         "kind": "focus",
-        "enabled": false
+        "enabled": false,
+        "description": "Protected deep work for checkout webhook retries."
       }
     ]
   },
@@ -48,25 +66,51 @@
     "is_default": true,
     "events": [
       {
+        "title": "Autoscaler stress test",
+        "start": "2026-11-26T10:00:00",
+        "end": "2026-11-26T11:00:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Validate EU Kubernetes HPA thresholds ahead of Black Friday."
+      },
+      {
+        "title": "EU holiday on-call handover",
+        "start": "2026-12-01T10:00:00",
+        "end": "2026-12-01T10:45:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Cover EU backend triage while Cluj-Napoca is off for Great Union Day."
+      },
+      {
+        "title": "Ingress alert tuning",
+        "start": "2026-12-01T13:00:00",
+        "end": "2026-12-01T14:00:00",
+        "kind": "focus",
+        "enabled": true
+      },
+      {
         "title": "Daily standup",
         "start": "2026-12-09T09:30:00",
         "end": "2026-12-09T10:00:00",
         "kind": "meeting",
-        "enabled": true
+        "enabled": true,
+        "description": "Platform & DevOps morning check-in."
       },
       {
         "title": "API contract sync",
         "start": "2026-12-09T11:30:00",
         "end": "2026-12-09T12:30:00",
         "kind": "meeting",
-        "enabled": true
+        "enabled": true,
+        "description": "Align ingress rate-limiting headers with backend team."
       },
       {
         "title": "PR review block",
         "start": "2026-12-09T14:00:00",
         "end": "2026-12-09T14:30:00",
         "kind": "focus",
-        "enabled": true
+        "enabled": true,
+        "description": "Review Helm chart updates and Prometheus alert rules."
       }
     ]
   },
@@ -80,21 +124,271 @@
     "is_default": true,
     "events": [
       {
-        "title": "Client onboarding",
+        "title": "Americas SRE triage",
+        "start": "2026-12-01T11:00:00",
+        "end": "2026-12-01T11:45:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Review PagerDuty escalation rules during Romania holiday coverage."
+      },
+      {
+        "title": "Failover chaos drill",
+        "start": "2026-12-01T14:00:00",
+        "end": "2026-12-01T15:00:00",
+        "kind": "focus",
+        "enabled": true
+      },
+      {
+        "title": "Enterprise SSO onboarding",
         "start": "2026-12-09T10:30:00",
         "end": "2026-12-09T11:30:00",
         "kind": "meeting",
-        "enabled": true
+        "enabled": true,
+        "description": "Walk through SAML metadata and failover SLA with customer SREs."
       },
       {
         "title": "Deep work focus",
         "start": "2026-12-09T13:00:00",
         "end": "2026-12-09T14:00:00",
         "kind": "focus",
-        "enabled": true
+        "enabled": true,
+        "description": "Analyze us-east-1 Redis failover traces in Datadog."
       },
       {
         "title": "Release readiness check",
+        "start": "2026-12-09T15:00:00",
+        "end": "2026-12-09T15:30:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Go/no-go checklist for v2.4 production rollout."
+      }
+    ]
+  },
+  {
+    "person_key": "cluj_radu",
+    "name": "Radu",
+    "city": "Cluj-Napoca",
+    "timezone": "Europe/Bucharest",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "Checkout funnel QA",
+        "start": "2026-11-26T11:00:00",
+        "end": "2026-11-26T12:00:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Verify promo banner rendering and error boundaries before Black Friday."
+      },
+      {
+        "title": "Daily standup",
+        "start": "2026-12-09T09:30:00",
+        "end": "2026-12-09T10:00:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Cluj frontend & backend sprint check-in."
+      },
+      {
+        "title": "Frontend performance review",
+        "start": "2026-12-09T11:30:00",
+        "end": "2026-12-09T12:30:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Profile virtualized schedule grid and bundle size budget."
+      },
+      {
+        "title": "Accessibility & focus audit",
+        "start": "2026-12-09T14:30:00",
+        "end": "2026-12-09T15:30:00",
+        "kind": "focus",
+        "enabled": true,
+        "description": "Keyboard navigation and ARIA verification for booking drawer."
+      }
+    ]
+  },
+  {
+    "person_key": "dublin",
+    "name": "Nora",
+    "city": "Dublin",
+    "timezone": "Europe/Dublin",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "CDN cache warm-up check",
+        "start": "2026-11-26T10:30:00",
+        "end": "2026-11-26T11:15:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "eu-west-1 Kubernetes patch window",
+        "start": "2026-12-01T11:00:00",
+        "end": "2026-12-01T12:00:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Rolling node patch while covering EU infra during Romania holiday."
+      },
+      {
+        "title": "Cloud infra standup",
+        "start": "2026-12-09T09:30:00",
+        "end": "2026-12-09T10:00:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Sync on eu-west-1 Kubernetes cluster health."
+      },
+      {
+        "title": "Terraform upgrade dry run",
+        "start": "2026-12-09T11:00:00",
+        "end": "2026-12-09T12:00:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Validate autoscaling node group plan for staging."
+      },
+      {
+        "title": "Runbook & IaC focus",
+        "start": "2026-12-09T13:00:00",
+        "end": "2026-12-09T13:45:00",
+        "kind": "focus",
+        "enabled": true
+      }
+    ]
+  },
+  {
+    "person_key": "amsterdam",
+    "name": "Daan",
+    "city": "Amsterdam",
+    "timezone": "Europe/Amsterdam",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "Black Friday status page copy",
+        "start": "2026-11-26T11:00:00",
+        "end": "2026-11-26T11:45:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "Q4 UI polish review",
+        "start": "2026-12-01T13:00:00",
+        "end": "2026-12-01T13:45:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Review design system tokens before Dec sprint freeze."
+      },
+      {
+        "title": "Design system critique",
+        "start": "2026-12-09T10:00:00",
+        "end": "2026-12-09T10:45:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Review v3.2 alert banners and empty-state patterns in Figma."
+      },
+      {
+        "title": "Prototyping deep work",
+        "start": "2026-12-09T13:00:00",
+        "end": "2026-12-09T14:30:00",
+        "kind": "focus",
+        "enabled": true,
+        "description": "Finalize responsive handoff flows for mobile and desktop."
+      }
+    ]
+  },
+  {
+    "person_key": "sao_paulo",
+    "name": "Mateo",
+    "city": "São Paulo",
+    "timezone": "America/Sao_Paulo",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "Real-time traffic dashboard check",
+        "start": "2026-11-26T09:30:00",
+        "end": "2026-11-26T10:15:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "Warehouse schema migration sync",
+        "start": "2026-12-01T09:30:00",
+        "end": "2026-12-01T10:15:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Plan event_logs partition rollout with platform engineers."
+      },
+      {
+        "title": "Analytics ETL triage",
+        "start": "2026-12-09T09:30:00",
+        "end": "2026-12-09T10:15:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Inspect nightly dbt runs and event_logs partition backfill."
+      },
+      {
+        "title": "Model latency benchmark",
+        "start": "2026-12-09T13:30:00",
+        "end": "2026-12-09T15:00:00",
+        "kind": "focus",
+        "enabled": true,
+        "description": "Profile search ranking inference on staging dataset."
+      },
+      {
+        "title": "Product telemetry sync",
+        "start": "2026-12-09T15:30:00",
+        "end": "2026-12-09T16:00:00",
+        "kind": "meeting",
+        "enabled": true
+      }
+    ]
+  },
+  {
+    "person_key": "toronto",
+    "name": "Priya",
+    "city": "Toronto",
+    "timezone": "America/Toronto",
+    "shift_start_hour": 9,
+    "shift_end_hour": 17,
+    "is_default": true,
+    "events": [
+      {
+        "title": "North America holiday on-call coverage",
+        "start": "2026-11-26T10:30:00",
+        "end": "2026-11-26T11:15:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Toronto covers Americas security & SRE alerts during US Thanksgiving."
+      },
+      {
+        "title": "Zero-trust API review",
+        "start": "2026-12-01T13:00:00",
+        "end": "2026-12-01T13:45:00",
+        "kind": "meeting",
+        "enabled": true
+      },
+      {
+        "title": "OAuth2 threat modeling",
+        "start": "2026-12-09T10:30:00",
+        "end": "2026-12-09T11:15:00",
+        "kind": "meeting",
+        "enabled": true,
+        "description": "Audit refresh-token rotation and webhook HMAC verification."
+      },
+      {
+        "title": "Dependency CVE sweep",
+        "start": "2026-12-09T13:00:00",
+        "end": "2026-12-09T14:30:00",
+        "kind": "focus",
+        "enabled": true,
+        "description": "Verify patched package pins before v2.4 release cut."
+      },
+      {
+        "title": "SOC2 evidence check-in",
         "start": "2026-12-09T15:00:00",
         "end": "2026-12-09T15:30:00",
         "kind": "meeting",

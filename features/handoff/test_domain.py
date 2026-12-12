@@ -19,21 +19,18 @@ class TestHandoffDomain(unittest.TestCase):
         # id 5: Dec 9, 16:05 (future)
         
         ids = {item["id"] for item in digest}
-        self.assertIn(1, ids)
-        self.assertIn(2, ids)
-        self.assertIn(3, ids)
+        for active_id in (1, 2, 3, 6, 7, 8, 9, 10):
+            self.assertIn(active_id, ids)
         self.assertNotIn(4, ids)
         self.assertNotIn(5, ids)
-        self.assertEqual(len(digest), 3)
+        self.assertEqual(len(digest), 8)
 
     def test_digest_sorting(self):
         snapshot = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
         digest = get_digest(snapshot)
-        
+
         # Most recent first
-        self.assertEqual(digest[0]["id"], 3) # 14:15
-        self.assertEqual(digest[1]["id"], 2) # 00:15
-        self.assertEqual(digest[2]["id"], 1) # 16:45 (prev day)
+        self.assertEqual([item["id"] for item in digest], [3, 10, 9, 8, 7, 6, 2, 1])
 
     def test_acknowledge_handoff_idempotent(self):
         acks = set()

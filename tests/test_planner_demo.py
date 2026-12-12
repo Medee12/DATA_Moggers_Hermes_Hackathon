@@ -54,6 +54,11 @@ class PlannerDomainTests(unittest.TestCase):
                 "cluj": "16:00–16:30",
                 "berlin": "15:00–15:30",
                 "new_york": "09:00–09:30",
+                "cluj_radu": "16:00–16:30",
+                "dublin": "14:00–14:30",
+                "amsterdam": "15:00–15:30",
+                "sao_paulo": "11:00–11:30",
+                "toronto": "09:00–09:30",
             },
         )
         self.assertTrue(all(item.finishes_by_shift_end for item in result.local_slots))
@@ -77,6 +82,11 @@ class PlannerDomainTests(unittest.TestCase):
                 "cluj": "16:30–17:00",
                 "berlin": "15:30–16:00",
                 "new_york": "09:30–10:00",
+                "cluj_radu": "16:30–17:00",
+                "dublin": "14:30–15:00",
+                "amsterdam": "15:30–16:00",
+                "sao_paulo": "11:30–12:00",
+                "toronto": "09:30–10:00",
             },
         )
         self.assertTrue(all(item.finishes_by_shift_end for item in result.local_slots))
@@ -145,7 +155,10 @@ class MockCalendarDbTests(unittest.TestCase):
 
     def test_seeds_three_default_calendars_and_finds_two_open_slots(self):
         calendars = list_calendars(self.db_path)
-        self.assertEqual([cal.person_key for cal in calendars], ["cluj", "berlin", "new_york"])
+        self.assertEqual(
+            [cal.person_key for cal in calendars],
+            ["cluj", "berlin", "new_york", "cluj_radu", "dublin", "amsterdam", "sao_paulo", "toronto"],
+        )
 
         slots = find_available_slots(
             DEMO_GUIDED_START,
@@ -364,8 +377,11 @@ class MockCalendarDbTests(unittest.TestCase):
 
         init_db(legacy_path)
         calendars = list_calendars(legacy_path)
-        self.assertEqual(len(calendars), 3)
-        self.assertEqual(calendars[0].events[0].description, "")
+        self.assertEqual(len(calendars), 8)
+        self.assertEqual(
+            calendars[0].events[0].description,
+            "Verify payments-api 3x peak capacity while US is off for Thanksgiving.",
+        )
 
 
 class PlannerPageTests(unittest.TestCase):
@@ -499,12 +515,12 @@ class PlannerPageTests(unittest.TestCase):
         self.assertIn("16:45–17:00 EET", html_15)
         self.assertIn("14:45–15:00 GMT", html_15)
 
-        # Reset mock DB restores default 3 calendars and 16:00-16:30 EET slot.
+        # Reset mock DB restores default 8 calendars and 16:00-16:30 EET slot.
         reset_resp = self.client.post("/planner/calendars/reset", follow_redirects=True)
         self.assertEqual(reset_resp.status_code, 200)
         html_reset = reset_resp.get_data(as_text=True)
         self.assertIn("16:00–16:30 EET", html_reset)
-        self.assertEqual(len(list_calendars(self.db_path)), 3)
+        self.assertEqual(len(list_calendars(self.db_path)), 8)
 
     def test_load_sample_calendar_and_add_and_remove_event_routes(self):
         sample_resp = self.client.post(
@@ -592,8 +608,14 @@ class PlannerPageTests(unittest.TestCase):
         # Signed in as Ana (cluj). Fetch Sam's and Ana's event IDs.
         sam_cal = get_calendar("new_york", self.db_path)
         ana_cal = get_calendar("cluj", self.db_path)
-        sam_event = sam_cal.events[0]
-        ana_meeting = next(ev for ev in ana_cal.events if ev.kind == "meeting")
+        sam_event = next(
+            ev for ev in sam_cal.events if ev.start_utc.date().isoformat() == "2026-12-09"
+        )
+        ana_meeting = next(
+            ev
+            for ev in ana_cal.events
+            if ev.kind == "meeting" and ev.start_utc.date().isoformat() == "2026-12-09"
+        )
 
         # UI should NOT render a delete form for Sam's event, but SHOULD for Ana's own meeting.
         html = self.client.get("/planner").get_data(as_text=True)

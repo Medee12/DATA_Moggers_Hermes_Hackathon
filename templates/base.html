@@ -20,13 +20,18 @@
           <a href="{{ url_for(endpoint, scenario=scenario) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
       </nav>
-      <form method="post" action="{{ url_for('reset_demo') }}">
-        <button type="submit" onclick="return confirm('Reset the demo? This clears demo messages, activity, and calendar changes.')">Reset demo</button>
-      </form>
-      <form class="account-menu" method="post" action="{{ url_for('logout', scenario=scenario) }}">
-        <span>{{ g.first_name }} · {{ g.team.city }}</span>
-        <button type="submit">Sign out</button>
-      </form>
+      <div class="header-actions">
+        <form method="post" action="{{ url_for('reset_demo') }}">
+          <button type="submit" class="btn-ghost" onclick="return confirm('Reset the demo? This clears demo messages, activity, and calendar changes.')">Reset demo</button>
+        </form>
+        <form class="account-menu" method="post" action="{{ url_for('logout', scenario=scenario) }}">
+          <span class="account-chip">
+            <span class="avatar-dot" aria-hidden="true">{{ g.first_name[0] if g.first_name else '?' }}</span>
+            <span>{{ g.first_name }} · {{ g.team.city }}</span>
+          </span>
+          <button type="submit" class="btn-ghost">Sign out</button>
+        </form>
+      </div>
       {% endif %}
     </div>
   </header>
@@ -45,6 +50,6 @@
       {% endfor %}
     {% endif %}
   </main>
-  <footer class="site-footer">Golden Hour &nbsp;·&nbsp; Hermes Hackathon &nbsp;·&nbsp; Simulated workday</footer>
+  <footer class="site-footer">Golden Hour &nbsp;·&nbsp; Hermes Hackathon &nbsp;·&nbsp; Distributed Engineering Workspace</footer>
 </body>
 </html>
