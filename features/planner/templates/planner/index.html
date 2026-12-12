@@ -111,7 +111,7 @@
   }
   .planner-slot-choice input[type="radio"] {
     margin: 0;
-    accent-color: var(--ink);
+    accent-color: #F3A739;
     cursor: pointer;
   }
   .planner-slot-badge {
@@ -320,6 +320,158 @@
     white-space: nowrap;
   }
   .planner-owner-tag.is-self { border-color: var(--ink); color: var(--ink); }
+
+  /* Empty-state callout when no slot fits */
+  .planner-empty-card {
+    margin-top: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(212, 150, 26, .34);
+    border-left: 4px solid #F3A739;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fffdf9 0%, #fbf7ef 100%);
+    display: grid;
+    gap: 16px;
+  }
+  .planner-empty-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 18px;
+  }
+  .planner-empty-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    max-width: 68ch;
+  }
+  .planner-empty-icon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(243, 167, 57, .42);
+    color: #8a5b00;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .planner-empty-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(212, 150, 26, .32);
+    color: #8a5b00;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .planner-empty-title {
+    margin-top: 6px;
+    font-size: 1.06rem;
+    font-weight: 680;
+    line-height: 1.3;
+    letter-spacing: -.012em;
+    color: var(--ink);
+  }
+  .planner-empty-reason {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .86);
+    border: 1px solid var(--rule);
+    font-size: .9rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .planner-empty-people {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .planner-empty-person {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(212, 150, 26, .35);
+    color: var(--ink);
+    font-size: .82rem;
+    font-weight: 620;
+  }
+  .planner-empty-person-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #F3A739;
+    color: #261b14;
+    font-size: .68rem;
+    font-weight: 750;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .planner-empty-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-size: .84rem;
+    font-weight: 620;
+    white-space: nowrap;
+  }
+  .planner-empty-overlap {
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    display: grid;
+    gap: 10px;
+  }
+  .planner-empty-overlap-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  .planner-overlap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+  }
+  .planner-overlap-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .9);
+  }
+  .planner-overlap-city {
+    font-size: .76rem;
+    font-weight: 620;
+    color: var(--muted);
+  }
+  .planner-overlap-time {
+    font-size: .92rem;
+    font-weight: 680;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+  }
 </style>
 
 <header class="page-heading">
@@ -336,7 +488,9 @@
 
 <div class="overview-grid">
   <section class="hero-card" aria-labelledby="planner-slot-heading">
-    <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
+    {% set logo_id = 'hero-planner' %}
+    {% set logo_class = 'sun-large' %}
+    {% include '_logo_svg.html' %}
     <div class="eyebrow" id="hero-slot-eyebrow">First {{ result.duration_minutes }}-minute slot · {{ active_team.city }}</div>
     <h2 id="planner-slot-heading">
       {% if result.has_slot %}Recommended meeting{% else %}No slot available{% endif %}
@@ -394,69 +548,78 @@
     <span class="tag">{{ 'Focus block applied' if result.focus_enabled else 'No focus block' }} · {{ result.duration_minutes }} min</span>
   </div>
 
-  <form class="planner-filter-bar" method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
-    <input type="hidden" name="scenario" value="{{ scenario }}">
-    <div class="planner-filter-group is-participants">
-      <div class="planner-filter-head">
-        <span>Participants</span>
-        <span class="planner-count-pill" id="participant-count">{{ selected_keys|length }} selected</span>
-      </div>
-      <input
-        id="participant-search"
-        class="planner-search-input"
-        type="search"
-        placeholder="Search people by name or city…"
-        autocomplete="off"
-        aria-label="Search participants"
-      >
-      <div class="planner-checks" id="participant-list">
-        {% for cal in all_calendars %}
-          <label
-            class="planner-check"
-            data-search="{{ (cal.name ~ ' ' ~ cal.city ~ ' ' ~ cal.timezone)|lower }}"
-          >
-            <input type="checkbox" name="calendars" value="{{ cal.person_key }}" {% if cal.person_key in selected_keys %}checked{% endif %}>
-            <span>{{ cal.name }} · {{ cal.city }}</span>
-          </label>
-        {% endfor %}
-      </div>
-      <p id="participant-search-empty" class="meta-line" style="font-size:.82rem;" hidden>No participants match your search.</p>
-    </div>
-    <div class="planner-filter-group">
-      <label for="planner-date">Calendar date</label>
-      <input
-        id="planner-date"
-        type="date"
-        name="plan_date"
-        value="{{ demo_iso_date }}"
-        style="min-height:40px;padding:7px 10px;border:1px solid #ababab;border-radius:7px;background:var(--card);color:var(--ink);"
-      >
-    </div>
-    <div class="planner-filter-group">
-      <label for="planner-duration">Duration</label>
-      <select id="planner-duration" name="duration">
-        {% for mins in allowed_durations %}
-          <option value="{{ mins }}" {% if mins == result.duration_minutes %}selected{% endif %}>{{ mins }} min</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="planner-filter-group">
-      <label for="planner-scope">Window</label>
-      <select id="planner-scope" name="search_scope">
-        <option value="after_clock" {% if not result.search_full_day %}selected{% endif %}>After {{ search_clock }}</option>
-        <option value="full_day" {% if result.search_full_day %}selected{% endif %}>Full workday</option>
-      </select>
-    </div>
-    <button type="submit">Find slots</button>
-  </form>
+  <div class="cal-layout">
+    {% set cal_widget_id = 'planner-calendar' %}
+    {% set cal_target_url = url_for('planner.index') %}
+    {% set cal_selected_iso = demo_iso_date %}
+    {% include '_calendar_widget.html' %}
 
-  <div class="date-presets" aria-label="Quick planner dates" style="margin-top:-6px;">
-    <span class="eyebrow">Quick dates</span>
-    {% for preset in demo_date_presets %}
-      <a class="date-preset {% if preset.date == demo_iso_date %}active{% endif %}"
-         href="{{ url_for('planner.index', date=preset.date, scenario='overlap') }}"
-         {% if preset.date == demo_iso_date %}aria-current="true"{% endif %}>{{ preset.label }}</a>
-    {% endfor %}
+    <div>
+      <form class="planner-filter-bar" method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
+        <input type="hidden" name="scenario" value="{{ scenario }}">
+        <div class="planner-filter-group is-participants">
+          <div class="planner-filter-head">
+            <span>Participants</span>
+            <span class="planner-count-pill" id="participant-count">{{ selected_keys|length }} selected</span>
+          </div>
+          <input
+            id="participant-search"
+            class="planner-search-input"
+            type="search"
+            placeholder="Search people by name or city…"
+            autocomplete="off"
+            aria-label="Search participants"
+          >
+          <div class="planner-checks" id="participant-list">
+            {% for cal in all_calendars %}
+              <label
+                class="planner-check"
+                data-search="{{ (cal.name ~ ' ' ~ cal.city ~ ' ' ~ cal.timezone)|lower }}"
+              >
+                <input type="checkbox" name="calendars" value="{{ cal.person_key }}" {% if cal.person_key in selected_keys %}checked{% endif %}>
+                <span>{{ cal.name }} · {{ cal.city }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <p id="participant-search-empty" class="meta-line" style="font-size:.82rem;" hidden>No participants match your search.</p>
+        </div>
+        <div class="planner-filter-group">
+          <label for="planner-date">Selected date</label>
+          <input
+            id="planner-date"
+            type="date"
+            name="plan_date"
+            value="{{ demo_iso_date }}"
+            style="min-height:40px;padding:7px 10px;border:1px solid #c7c9cf;border-radius:9px;background:var(--card);color:var(--ink);"
+          >
+        </div>
+        <div class="planner-filter-group">
+          <label for="planner-duration">Duration</label>
+          <select id="planner-duration" name="duration">
+            {% for mins in allowed_durations %}
+              <option value="{{ mins }}" {% if mins == result.duration_minutes %}selected{% endif %}>{{ mins }} min</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="planner-filter-group">
+          <label for="planner-scope">Window</label>
+          <select id="planner-scope" name="search_scope">
+            <option value="after_clock" {% if not result.search_full_day %}selected{% endif %}>After {{ search_clock }}</option>
+            <option value="full_day" {% if result.search_full_day %}selected{% endif %}>Full workday</option>
+          </select>
+        </div>
+        <button type="submit">Find slots</button>
+      </form>
+
+      <div class="date-presets" aria-label="Quick planner dates" style="margin-top:-6px;margin-bottom:0;">
+        <span class="eyebrow">Quick dates</span>
+        {% for preset in demo_date_presets %}
+          <a class="date-preset {% if preset.date == demo_iso_date %}active{% endif %}"
+             href="{{ url_for('planner.index', date=preset.date, scenario='overlap') }}"
+             {% if preset.date == demo_iso_date %}aria-current="true"{% endif %}>{{ preset.label }}</a>
+        {% endfor %}
+      </div>
+    </div>
   </div>
 
   {% if result.has_slot %}
@@ -550,28 +713,120 @@
       </div>
     </form>
   {% else %}
-    <p><strong>No {{ result.duration_minutes }}-minute slot fits in the remaining shared working window.</strong></p>
-    <p class="meta-line">
-      {% set holiday_people = [] %}
-      {% set weekend_people = [] %}
-      {% for summary in result.day_summaries %}
-        {% if summary.has_holiday %}{% set _ = holiday_people.append(summary.profile.name) %}{% endif %}
-        {% if summary.has_weekend %}{% set _ = weekend_people.append(summary.profile.name) %}{% endif %}
-      {% endfor %}
-      {% if holiday_people %}
-        Blocked by a national holiday on {{ holiday_people|join(', ') }}’s calendar. Uncheck them above to find slots for the remaining working teammates.
-      {% elif weekend_people %}
-        {{ demo_date }} is a weekend — no team shifts are scheduled. Pick a weekday date above to find meeting slots.
+    {% set ns = namespace(holiday_people=[], weekend_people=[], working_keys=[], overlap_seen=[], unique_overlaps=[]) %}
+    {% for summary in result.day_summaries %}
+      {% if summary.has_holiday %}
+        {% set ns.holiday_people = ns.holiday_people + [summary.profile] %}
+      {% elif summary.has_weekend %}
+        {% set ns.weekend_people = ns.weekend_people + [summary.profile] %}
       {% else %}
-        Searching {% if result.search_full_day %}the full workday{% else %}from {{ search_clock }}{% endif %} leaves no conflict-free {{ result.duration_minutes }}-minute gap across the selected calendars.
+        {% set ns.working_keys = ns.working_keys + [summary.profile.person_key] %}
       {% endif %}
-      {% if result.shared_local_ranges %}
-        Daily shift overlap is
-        {% for item in result.shared_local_ranges %}
-          {{ item.city }} {{ item.labeled_range }}{% if not loop.last %}, {% endif %}
-        {% endfor %}.
+    {% endfor %}
+    {% if result.shared_local_ranges %}
+      {% for item in result.shared_local_ranges %}
+        {% set overlap_key = item.city ~ '|' ~ item.labeled_range %}
+        {% if overlap_key not in ns.overlap_seen %}
+          {% set ns.overlap_seen = ns.overlap_seen + [overlap_key] %}
+          {% set ns.unique_overlaps = ns.unique_overlaps + [item] %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+
+    <div class="planner-empty-card" role="status">
+      <div class="planner-empty-top">
+        <div class="planner-empty-head">
+          <span class="planner-empty-icon" aria-hidden="true">
+            {% if ns.holiday_people or ns.weekend_people %}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <line x1="9" y1="16" x2="15" y2="16"></line>
+              </svg>
+            {% else %}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15.5 14"></polyline>
+              </svg>
+            {% endif %}
+          </span>
+          <div>
+            <span class="planner-empty-badge">
+              {% if ns.holiday_people %}
+                Holiday on selected date
+              {% elif ns.weekend_people %}
+                Weekend · No shifts
+              {% else %}
+                No open overlap
+              {% endif %}
+            </span>
+            <h3 class="planner-empty-title">No {{ result.duration_minutes }}-minute slot fits in the remaining shared working window.</h3>
+          </div>
+        </div>
+
+        {% if ns.holiday_people and ns.working_keys %}
+          <form method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
+            <input type="hidden" name="scenario" value="{{ scenario }}">
+            <input type="hidden" name="plan_date" value="{{ demo_iso_date }}">
+            <input type="hidden" name="duration" value="{{ result.duration_minutes }}">
+            <input type="hidden" name="search_scope" value="{{ 'full_day' if result.search_full_day else 'after_clock' }}">
+            {% for key in ns.working_keys %}
+              <input type="hidden" name="calendars" value="{{ key }}">
+            {% endfor %}
+            <button type="submit" class="planner-empty-cta">Find slots with working team ({{ ns.working_keys|length }})</button>
+          </form>
+        {% elif not ns.holiday_people and not ns.weekend_people and not result.search_full_day %}
+          <form method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
+            <input type="hidden" name="scenario" value="{{ scenario }}">
+            <input type="hidden" name="plan_date" value="{{ demo_iso_date }}">
+            <input type="hidden" name="duration" value="{{ result.duration_minutes }}">
+            <input type="hidden" name="search_scope" value="full_day">
+            {% for cal in result.calendars %}
+              <input type="hidden" name="calendars" value="{{ cal.person_key }}">
+            {% endfor %}
+            <button type="submit" class="planner-empty-cta">Search full workday</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="planner-empty-reason">
+        {% if ns.holiday_people %}
+          <span><strong>Off on holiday:</strong></span>
+          <span class="planner-empty-people">
+            {% for person in ns.holiday_people %}
+              <span class="planner-empty-person">
+                <span class="planner-empty-person-dot" aria-hidden="true">{{ person.name[0] }}</span>
+                {{ person.name }}
+              </span>
+            {% endfor %}
+          </span>
+          <span>Uncheck them above or use the button to find slots for the remaining working teammates.</span>
+        {% elif ns.weekend_people %}
+          <span><strong>{{ demo_date }}</strong> falls on a weekend, so no team shifts are scheduled. Pick a weekday on the calendar above to find open meeting slots.</span>
+        {% else %}
+          <span>Searching {% if result.search_full_day %}the full workday{% else %}from <strong>{{ search_clock }}</strong>{% endif %} leaves no conflict-free {{ result.duration_minutes }}-minute gap across all {{ result.calendars|length }} selected calendars.</span>
+        {% endif %}
+      </div>
+
+      {% if ns.unique_overlaps %}
+        <div class="planner-empty-overlap">
+          <div class="planner-empty-overlap-head">
+            <span class="eyebrow">Daily shift overlap by city</span>
+            <span class="meta-line" style="font-size:.8rem;">Standard shared window across {{ ns.unique_overlaps|length }} {{ 'city' if ns.unique_overlaps|length == 1 else 'cities' }}</span>
+          </div>
+          <div class="planner-overlap-grid">
+            {% for item in ns.unique_overlaps %}
+              <div class="planner-overlap-chip">
+                <span class="planner-overlap-city">{{ item.city }}</span>
+                <strong class="planner-overlap-time">{{ item.labeled_range }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
       {% endif %}
-    </p>
+    </div>
   {% endif %}
 </section>
 

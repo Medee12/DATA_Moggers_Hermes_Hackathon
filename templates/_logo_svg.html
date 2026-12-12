@@ -1,0 +1,44 @@
+{# Interactive animated Golden Hour dial SVG.
+   Expects: logo_id (str), logo_class (str, optional)
+#}
+<svg class="gh-logo-svg {{ logo_class|default('') }}" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+  <defs>
+    <clipPath id="gh-clip-{{ logo_id }}">
+      <circle cx="50" cy="50" r="43"/>
+    </clipPath>
+    <radialGradient id="gh-glow-{{ logo_id }}" cx="50%" cy="95%" r="85%">
+      <stop offset="0%" stop-color="#F3A739" stop-opacity="0.7"/>
+      <stop offset="65%" stop-color="#F3A739" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F3A739" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#gh-clip-{{ logo_id }})">
+    <!-- Sunrise sky glow revealed on hover -->
+    <rect class="gh-sky-glow" x="5" y="5" width="90" height="46" fill="url(#gh-glow-{{ logo_id }})"/>
+    <!-- Subtle radiant rays above horizon on hover -->
+    <g class="gh-rays" stroke="#F3A739" stroke-width="2.2" stroke-linecap="round">
+      <line x1="50" y1="36" x2="50" y2="24"/>
+      <line x1="39" y1="39" x2="31" y2="29"/>
+      <line x1="61" y1="39" x2="69" y2="29"/>
+      <line x1="32" y1="45" x2="21" y2="40"/>
+      <line x1="68" y1="45" x2="79" y2="40"/>
+    </g>
+    <!-- Rising golden sun -->
+    <circle class="gh-sun" cx="50" cy="83" r="31.5" fill="#F3A739"/>
+  </g>
+  <!-- Horizon line -->
+  <line x1="7" y1="50" x2="93" y2="50" stroke="currentColor" stroke-width="3.4"/>
+  <!-- Five upper clock ticks (10, 11, 12, 1, 2 o'clock) -->
+  <g class="gh-ticks" stroke="currentColor" stroke-width="3.4" stroke-linecap="round">
+    <line x1="50" y1="7" x2="50" y2="17.5"/>
+    <line x1="28.5" y1="12.76" x2="33.75" y2="21.85"/>
+    <line x1="71.5" y1="12.76" x2="66.25" y2="21.85"/>
+    <line x1="12.76" y1="28.5" x2="21.85" y2="33.75"/>
+    <line x1="87.24" y1="28.5" x2="78.15" y2="33.75"/>
+  </g>
+  <!-- Sweeping golden hour clock hand (animates across ticks on hover) -->
+  <line class="gh-hand" x1="50" y1="50" x2="50" y2="20" stroke="#F3A739" stroke-width="3" stroke-linecap="round"/>
+  <circle class="gh-pivot" cx="50" cy="50" r="3.4" fill="#F3A739"/>
+  <!-- Outer dial ring -->
+  <circle class="gh-ring" cx="50" cy="50" r="43" stroke="currentColor" stroke-width="3.4"/>
+</svg>

@@ -405,7 +405,7 @@ class PlannerPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
 
-        self.assertIn("sun.svg", html)
+        self.assertIn("gh-logo-svg", html)
         self.assertIn("Ana · Cluj-Napoca", html)
         self.assertIn("Luca · Berlin", html)
         self.assertIn("Sam · New York", html)

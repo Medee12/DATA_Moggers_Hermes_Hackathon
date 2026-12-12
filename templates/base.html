@@ -4,16 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Overview{% endblock %} · Golden Hour</title>
-  <link rel="icon" href="{{ url_for('static', filename='sun.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='logo-mark.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="{{ url_for('overview', scenario=scenario) }}">
-        <img class="brand-mark" src="{{ url_for('static', filename='sun.svg') }}" alt="" width="32" height="32"> Golden Hour
-      </a>
+      <div class="brand-wrap">
+        <a class="brand" href="{{ url_for('overview', scenario=scenario) }}">
+          {% set logo_id = 'header' %}
+          {% set logo_class = 'brand-mark' %}
+          {% include '_logo_svg.html' %}
+          <span>Golden Hour</span>
+        </a>
+        {% if brand_pulse %}
+        <div class="brand-popover" role="tooltip" aria-label="Global team pulse">
+          <div class="brand-pop-head">
+            <span class="eyebrow">Global pulse · {{ brand_pulse.date }}</span>
+            <span class="brand-pop-pill {{ 'is-open' if brand_pulse.in_overlap else '' }}">
+              {{ 'Golden Hour Open' if brand_pulse.in_overlap else brand_pulse.overlap_label }}
+            </span>
+          </div>
+          <ul class="brand-pop-hubs">
+            {% for hub in brand_pulse.hubs %}
+            <li>
+              <span class="hub-dot {{ 'is-on' if hub.on_shift else 'is-off' }}" aria-hidden="true"></span>
+              <span class="hub-city">{{ hub.city }}</span>
+              <span class="hub-clock">{{ hub.clock }} {{ hub.zone }}</span>
+              <span class="hub-state">{{ hub.off_reason if hub.off_reason else ('On shift' if hub.on_shift else 'Off duty') }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          <div class="brand-pop-foot">8 engineers · 7 cities · 5 time zones</div>
+        </div>
+        {% endif %}
+      </div>
       {% if g.team %}
       <nav class="main-nav" aria-label="Workspace">
         {% for label, endpoint in nav %}
@@ -51,5 +77,6 @@
     {% endif %}
   </main>
   <footer class="site-footer">Golden Hour &nbsp;·&nbsp; Hermes Hackathon &nbsp;·&nbsp; Distributed Engineering Workspace</footer>
+  <script src="{{ url_for('static', filename='date_picker.js') }}" defer></script>
 </body>
 </html>

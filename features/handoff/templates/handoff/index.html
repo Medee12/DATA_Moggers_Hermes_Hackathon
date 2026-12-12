@@ -79,7 +79,7 @@
     transition: height .25s ease;
   }
   .hourly-col.is-peak .hourly-fill {
-    background: linear-gradient(180deg, var(--accent) 0%, #1b1d24 100%);
+    background: linear-gradient(180deg, var(--accent) 0%, #261b14 100%);
   }
   .hourly-axis {
     display: grid;
@@ -160,10 +160,10 @@
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: var(--ink);
-    color: #fff;
-    font-size: .74rem;
-    font-weight: 700;
+    background: #F3A739;
+    color: var(--ink);
+    font-size: .76rem;
+    font-weight: 800;
     margin-top: 1px;
   }
   .time-chip {
@@ -351,7 +351,7 @@
   }
   .recipient-card input[type="checkbox"] {
     margin-top: 3px;
-    accent-color: var(--ink);
+    accent-color: #F3A739;
     cursor: pointer;
   }
   .recipient-meta { font-size: .8rem; color: var(--muted); margin-top: 2px; }
@@ -399,7 +399,7 @@
     font-size: .88rem;
     cursor: pointer;
   }
-  .share-attach-toggle input { accent-color: var(--ink); }
+  .share-attach-toggle input { accent-color: #F3A739; }
   .report-attach-box {
     margin-top: 10px;
     padding: 8px 12px;
@@ -509,7 +509,7 @@
             width="44"
             height="{{ bar.height }}"
             rx="7"
-            fill="{{ '#17181c' if bar.is_today else '#cfd3dc' }}"
+            fill="{{ '#261b14' if bar.is_today else '#ddd3c9' }}"
           />
           <text
             x="{{ bar.center_x }}"
@@ -517,7 +517,7 @@
             text-anchor="middle"
             font-size="12"
             font-weight="700"
-            fill="{{ '#17181c' if bar.is_today else '#5a5e69' }}"
+            fill="{{ '#261b14' if bar.is_today else '#66584f' }}"
           >{{ bar.count }}</text>
           <text
             x="{{ bar.center_x }}"
@@ -525,7 +525,7 @@
             text-anchor="middle"
             font-size="11"
             font-weight="{{ '700' if bar.is_today else '500' }}"
-            fill="{{ '#17181c' if bar.is_today else '#5a5e69' }}"
+            fill="{{ '#261b14' if bar.is_today else '#66584f' }}"
           >{{ bar.label }}</text>
         {% endfor %}
       </svg>
@@ -585,7 +585,7 @@
           <circle
             cx="58" cy="58" r="44"
             fill="none"
-            stroke="#17181c"
+            stroke="#261b14"
             stroke-width="14"
             stroke-dasharray="{{ quiet_chart.held_dash }} {{ quiet_chart.circumference }}"
             transform="rotate(-90 58 58)"
@@ -601,8 +601,8 @@
             transform="rotate(-90 58 58)"
           />
           {% endif %}
-          <text x="58" y="55" text-anchor="middle" font-size="20" font-weight="750" fill="#17181c">{{ quiet_chart.protected_pct }}%</text>
-          <text x="58" y="71" text-anchor="middle" font-size="10" font-weight="600" fill="#5a5e69">QUIET</text>
+          <text x="58" y="55" text-anchor="middle" font-size="20" font-weight="750" fill="#261b14">{{ quiet_chart.protected_pct }}%</text>
+          <text x="58" y="71" text-anchor="middle" font-size="10" font-weight="600" fill="#66584f">QUIET</text>
         </svg>
 
         <div class="donut-legend">

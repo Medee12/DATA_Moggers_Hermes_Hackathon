@@ -115,6 +115,14 @@ def country_for_team(team: Team) -> str | None:
     return COUNTRY_BY_TEAM.get(team.key) or COUNTRY_BY_ZONE.get(team.zone)
 
 
+def holidays_by_iso_date() -> dict[str, list[dict[str, str]]]:
+    """Return a JSON-ready mapping of 'YYYY-MM-DD' -> list of {country, name}."""
+    grouped: dict[str, list[dict[str, str]]] = {}
+    for (country, day), name in sorted(PUBLIC_HOLIDAYS.items(), key=lambda item: (item[0][1], item[0][0])):
+        grouped.setdefault(day.isoformat(), []).append({"country": country, "name": name})
+    return grouped
+
+
 def holiday_for(team: Team, moment: datetime) -> str | None:
     """Return the public holiday name if `moment` falls on a national holiday for `team`."""
     country = country_for_team(team)

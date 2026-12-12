@@ -199,7 +199,8 @@ class SharedDemoTests(unittest.TestCase):
         planner_all = self.client.get("/planner?scenario=holiday_ro").get_data(as_text=True)
         self.assertIn("No slot available", planner_all)
         self.assertIn("Great Union Day (Romania)", planner_all)
-        self.assertIn("Blocked by a national holiday on Ana, Radu", planner_all)
+        self.assertIn("Off on holiday:", planner_all)
+        self.assertIn("Find slots with working team (6)", planner_all)
 
         planner_working = self.client.post(
             "/planner/filter?scenario=holiday_ro",

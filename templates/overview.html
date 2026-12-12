@@ -45,7 +45,9 @@
 
 <div class="overview-grid">
   <section class="hero-card" aria-labelledby="golden-heading">
-    <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
+    {% set logo_id = 'hero-overview' %}
+    {% set logo_class = 'sun-large' %}
+    {% include '_logo_svg.html' %}
     <div class="eyebrow">Scheduled shift overlap</div>
     <h2 id="golden-heading">Golden hour</h2>
     <div class="big-time">{{ view.overlap_label }}</div>
@@ -90,27 +92,36 @@
   </section>
 </div>
 
-<section class="timeline-card" aria-labelledby="hours-heading">
-  <div class="section-heading">
-    <div><div class="eyebrow">Team schedule</div><h2 id="hours-heading">Working hours</h2></div>
-    <div class="legend"><span><i class="legend-key work"></i> Shift</span> <span><i class="legend-key shared"></i> Golden hour</span></div>
-  </div>
-  <div class="time-axis" aria-hidden="true"><div></div><div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
-  {% for row in view.rows %}
-    <div class="timeline-row">
-      <div class="city"><span>{{ row.name }} · {{ row.city }}</span><small>{{ row.clock }} {{ row.zone }} · {{ row.off_reason if row.off_reason else ('On shift' if row.on_shift else 'Off shift') }}</small></div>
-      <div class="track" role="img" aria-label="{{ row.name }} in {{ row.city }} {% if row.off_reason %}is off for {{ row.off_reason }}{% else %}works {{ row.local_hours }} local time{% endif %}. Team overlap {{ view.overlap_label }} {{ g.team.city }} time.">
-        {% if not row.off_reason %}
-        <span class="work-band" style="left:{{ row.left }}%;width:{{ row.width }}%"></span>
-        {% endif %}
-        {% if view.shared_width > 0 %}
-        <span class="shared-band" style="left:{{ view.shared_left }}%;width:{{ view.shared_width }}%"></span>
-        {% endif %}
-        <span class="now-marker" style="left:{{ view.now_left }}%"></span>
-      </div>
+<div class="cal-layout" style="margin-top:20px;margin-bottom:0;">
+  {% if scenario != 'real' %}
+    {% set cal_widget_id = 'overview-calendar' %}
+    {% set cal_target_url = url_for('overview') %}
+    {% set cal_selected_iso = demo_date_iso %}
+    {% include '_calendar_widget.html' %}
+  {% endif %}
+
+  <section class="timeline-card" aria-labelledby="hours-heading" style="margin-top:0;{% if scenario == 'real' %}grid-column:1 / -1;{% endif %}">
+    <div class="section-heading">
+      <div><div class="eyebrow">Team schedule</div><h2 id="hours-heading">Working hours</h2></div>
+      <div class="legend"><span><i class="legend-key work"></i> Shift</span> <span><i class="legend-key shared"></i> Golden hour</span></div>
     </div>
-  {% endfor %}
-  <p class="timeline-note">Timeline in {{ g.team.city }} time. The vertical line marks {{ view.home_clock }}.</p>
-</section>
+    <div class="time-axis" aria-hidden="true"><div></div><div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
+    {% for row in view.rows %}
+      <div class="timeline-row">
+        <div class="city"><span>{{ row.name }} · {{ row.city }}</span><small>{{ row.clock }} {{ row.zone }} · {{ row.off_reason if row.off_reason else ('On shift' if row.on_shift else 'Off shift') }}</small></div>
+        <div class="track" role="img" aria-label="{{ row.name }} in {{ row.city }} {% if row.off_reason %}is off for {{ row.off_reason }}{% else %}works {{ row.local_hours }} local time{% endif %}. Team overlap {{ view.overlap_label }} {{ g.team.city }} time.">
+          {% if not row.off_reason %}
+          <span class="work-band" style="left:{{ row.left }}%;width:{{ row.width }}%"></span>
+          {% endif %}
+          {% if view.shared_width > 0 %}
+          <span class="shared-band" style="left:{{ view.shared_left }}%;width:{{ view.shared_width }}%"></span>
+          {% endif %}
+          <span class="now-marker" style="left:{{ view.now_left }}%"></span>
+        </div>
+      </div>
+    {% endfor %}
+    <p class="timeline-note">Timeline in {{ g.team.city }} time. The vertical line marks {{ view.home_clock }}.</p>
+  </section>
+</div>
 <script src="{{ url_for('static', filename='live_clocks.js') }}" defer></script>
 {% endblock %}

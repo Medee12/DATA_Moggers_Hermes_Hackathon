@@ -14,6 +14,7 @@ from core.demo import (
     SCENARIOS,
     TEAMS,
     get_snapshot,
+    holidays_by_iso_date,
     make_overview,
     parse_demo_date,
 )
@@ -34,7 +35,7 @@ NAV = (
     ("Overview", "overview"),
     ("Team planner", "planner.index"),
     ("My shift", "shifts.index"),
-    ("Messages", "messages.index"),
+    ("Relay", "messages.index"),
     ("Handoff & report", "handoff.index"),
 )
 
@@ -48,6 +49,37 @@ def selected_demo_date() -> str:
     return parse_demo_date(session.get("demo_date")).isoformat()
 
 
+def _build_brand_pulse() -> dict[str, object]:
+    """Compute a lightweight 5-timezone pulse shown when hovering the Golden Hour logo."""
+    active_team = getattr(g, "team", None) or TEAMS[0]
+    clock_team = getattr(g, "clock_team", None) or active_team
+    now = get_snapshot(selected_scenario(), clock_team, getattr(g, "demo_date", None))
+    overview_data = make_overview(now, active_team)
+    seen_zones: set[str] = set()
+    hubs: list[dict[str, object]] = []
+    for row in overview_data["rows"]:
+        key = row["city"]
+        if row["zone"] in seen_zones and key not in ("Cluj-Napoca", "New York"):
+            continue
+        if any(h["city"] == key for h in hubs):
+            continue
+        seen_zones.add(row["zone"])
+        hubs.append({
+            "city": row["city"],
+            "clock": row["clock"],
+            "zone": row["zone"],
+            "on_shift": row["on_shift"],
+            "off_reason": row["off_reason"],
+        })
+    return {
+        "date": overview_data["date"],
+        "overlap_label": overview_data["overlap_label"],
+        "in_overlap": overview_data["in_overlap"],
+        "holiday_names": overview_data["holiday_names"],
+        "hubs": hubs[:5],
+    }
+
+
 @app.context_processor
 def shared_ui():
     return {
@@ -56,6 +88,8 @@ def shared_ui():
         "scenarios": SCENARIOS,
         "demo_date_iso": selected_demo_date(),
         "demo_date_presets": DEMO_DATE_PRESETS,
+        "public_holidays_map": holidays_by_iso_date(),
+        "brand_pulse": _build_brand_pulse() if getattr(g, "team", None) else None,
     }
 
 
