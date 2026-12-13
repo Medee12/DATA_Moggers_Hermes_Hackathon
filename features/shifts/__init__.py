@@ -31,7 +31,7 @@ def _sync_messages_clock_state(team_key: str, *, clocked_off: bool, moment) -> N
         store.set_clocked_off(team_key, True, reference_moment=moment, clocked_in_override=False)
         return
     store.set_clocked_off(team_key, False, reference_moment=moment, clocked_in_override=True)
-    store.release_held_messages(recipient_key=team_key)
+    store.release_held_messages(recipient_key=team_key, moment=moment)
 
 
 @bp.get("", strict_slashes=False)
@@ -123,7 +123,7 @@ def clock_out():
     overtime = apply_clock_out_to_state(session, g.team, now)
     work_date = now.astimezone(ZoneInfo(g.team.zone)).date().isoformat()
     if saved_clock_in:
-        store.save_overtime(g.team.key, work_date, saved_clock_in, overtime)
+        store.save_overtime(g.team.key, work_date, saved_clock_in, overtime, now.isoformat())
     _sync_messages_clock_state(g.team.key, clocked_off=True, moment=now)
     session.modified = True
     return redirect(url_for("shifts.index"))

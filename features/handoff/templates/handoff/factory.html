@@ -1,0 +1,88 @@
+<section class="feature-preview" id="factory-test" aria-labelledby="factory-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Send work context to the next company</div>
+      <h2 id="factory-heading">Work handoff</h2>
+    </div>
+    <a href="{{ url_for('handoff.index', scenario=scenario, _anchor='factory-test') }}">Refresh handoff status</a>
+  </div>
+
+  <ol class="handoff-steps" aria-label="How to hand over your work">
+    <li><span class="handoff-step-number">1</span><div><strong>Review your day</strong><p>Clock out and check your completed tasks.</p></div></li>
+    <li><span class="handoff-step-number">2</span><div><strong>Choose who takes over</strong><p>Pick a colleague in another city and send the summary.</p></div></li>
+    <li><span class="handoff-step-number">3</span><div><strong>See receipt confirmed</strong><p>They acknowledge the handoff. You can leave without waiting.</p></div></li>
+  </ol>
+
+  {% if final_report and not factory_already_sent %}
+  <div class="factory-prompt">
+    <p role="status"><strong>Your final report is ready.</strong></p>
+    <h3>Who should receive your work summary?</h3>
+    <p>Choose a colleague at the company taking over. They will receive your completed tasks and the technical incident with its next steps.</p>
+    <button type="button" id="factory-open-dialog" aria-haspopup="dialog" aria-controls="factory-send-dialog">Choose recipient and send summary</button>
+  </div>
+  <h3>{{ factory_case.title }}</h3>
+  <div class="feature-metrics">
+    <div><div class="eyebrow">Incident and cause</div><p>{{ factory_case.incident }} {{ factory_case.cause }}</p></div>
+    <div><div class="eyebrow">Next action</div><p>{{ factory_case.next_action }}</p></div>
+    <div><div class="eyebrow">Responsible people</div><p>{{ factory_case.responsibility }}</p></div>
+  </div>
+  <p class="meta-line">The handoff includes the completed tasks listed in your report above. Your overtime, work hours and personal history stay in your private report.</p>
+  <dialog class="factory-dialog" id="factory-send-dialog" aria-labelledby="factory-dialog-title" aria-describedby="factory-dialog-description">
+    <div class="eyebrow">Choose a recipient before sending</div>
+    <h2 id="factory-dialog-title">Who do you want to send this summary to?</h2>
+    <p id="factory-dialog-description">Your {{ report_date.isoformat() }} completed tasks and Work handoff will go to the colleague you select below. Your overtime and personal history stay private.</p>
+    <form class="factory-send-form" id="factory-send-form" method="post" action="{{ url_for('handoff.send_factory', scenario=scenario) }}">
+      <input type="hidden" name="report_date" value="{{ report_date.isoformat() }}">
+      <label for="factory-recipient">Recipient · city and country</label>
+      <select name="recipient" id="factory-recipient" required autofocus>
+        <option value="" disabled selected>Select who receives your summary</option>
+        {% for team in factory_recipients %}<option value="{{ team.key }}">{{ factory_recipient_names[team.key] }} · {{ team.city }}, {{ countries[team.key] }}</option>{% endfor %}
+      </select>
+      <p class="meta-line">If they are off duty, the summary waits until they clock in.</p>
+      <p id="factory-send-preview" role="status">Choose a recipient to continue.</p>
+      <div class="factory-dialog-actions">
+        <button type="button" id="factory-cancel-send" class="factory-cancel">Cancel</button>
+        <button type="submit" id="factory-confirm-send" disabled>Send summary</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="{{ url_for('static', filename='factory_handoff.js') }}" defer></script>
+  <p class="meta-line">This is a standard in-app message. If the recipient is off duty, it waits until they clock in. You can leave after sending; you do not need to wait for acknowledgment.</p>
+  {% elif factory_already_sent %}
+  <p>Your handoff for {{ report_date.isoformat() }} has been sent. Its status is shown below.</p>
+  {% else %}
+  <p>Clock out in <a href="{{ url_for('shifts.index', scenario=scenario) }}">My shift</a>, then open your final daily report to send a handoff. You can still read and acknowledge incoming handoffs below.</p>
+  {% endif %}
+
+  <h3 class="factory-history-heading">Sent and received handoffs</h3>
+  {% for item in factory_handoffs %}
+  <article class="factory-transfer">
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow">{{ 'Sent' if item.outgoing else 'Received' }} · {{ item.sender_city }} → {{ item.recipient_city }}</div>
+        <h3>{{ item.report.case.title }}</h3>
+        <p class="meta-line">{{ item.sender_name }} · Workday {{ item.report_date }} · Sent {{ item.local_time.strftime('%d %b %H:%M %Z') }}</p>
+      </div>
+      <span class="status-pill">{% if item.acknowledged_by %}✓ Acknowledged by {{ item.acknowledged_by }}{% elif item.status == 'held' %}◷ Queued until recipient clocks in{% else %}→ Awaiting acknowledgment{% endif %}</span>
+    </div>
+    <div class="handoff-route" aria-label="Handoff direction"><div><small>From</small><strong>{{ item.sender_name }}</strong><span>{{ item.sender_city }}</span></div><span aria-hidden="true">→</span><div><small>To</small><strong>{{ item.recipient_name }}</strong><span>{{ item.recipient_city }}</span></div></div>
+    <details open>
+      <summary>View the shared work report</summary>
+      <h4>Completed tasks</h4>
+      <ul>{% for task in item.report.tasks %}<li>{{ task }}</li>{% else %}<li>No completed tasks recorded for this day.</li>{% endfor %}</ul>
+      <p><strong>Incident</strong> · {{ item.report.case.incident }}</p>
+      <p><strong>Cause</strong> · {{ item.report.case.cause }}</p>
+      <p><strong>Next action</strong> · {{ item.report.case.next_action }}</p>
+      <p><strong>Responsibility</strong> · {{ item.report.case.responsibility }}</p>
+    </details>
+    {% if not item.outgoing and not item.acknowledged_by %}
+    <form method="post" action="{{ url_for('handoff.acknowledge_factory', handoff_id=item.id, scenario=scenario) }}">
+      <button type="submit">Acknowledge handoff</button>
+    </form>
+    <p class="meta-line">Confirms receipt of the handoff. It does not mark the technical work as finished.</p>
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="meta-line">No sent or received handoffs yet.</p>
+  {% endfor %}
+</section>

@@ -136,6 +136,15 @@ UPDATES = (
 )
 
 
+FACTORY_CASE = {
+    "title": "Temperature sensor incident",
+    "incident": "The temperature sensor sent intermittent readings.",
+    "cause": "A cable check confirmed a loose connector.",
+    "next_action": "Luca secures the connector, repeats the test and shares the result with the receiving company.",
+    "responsibility": "Luca carries out the repair and retest. Ana follows up on validation.",
+}
+
+
 def get_digest(snapshot_utc: datetime) -> list[dict]:
     """Select updates from the 24 hours ending at the snapshot."""
     start_window = snapshot_utc - timedelta(hours=24)

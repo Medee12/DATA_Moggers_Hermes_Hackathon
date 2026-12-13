@@ -230,7 +230,7 @@ def _toggle_employee_availability(store: MessageStore, now: datetime, team_key: 
         store.set_clocked_off(team_key, False, reference_moment=now, clocked_in_override=True)
         if team_key == g.team.key:
             session["shift_clocked_out"] = False
-        released = store.release_held_messages(recipient_key=team_key)
+        released = store.release_held_messages(recipient_key=team_key, moment=now)
         count = len(released)
         if count > 0:
             plural = "message" if count == 1 else "messages"

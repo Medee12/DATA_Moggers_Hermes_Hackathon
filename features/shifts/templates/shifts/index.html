@@ -120,6 +120,8 @@
     <p class="meta-line" style="margin-top: 14px;">Clock in to start the demo shift.</p>
   {% elif view.clocked_out %}
     <p class="meta-line" style="margin-top: 14px;">Clock-out recorded. Overtime stays at {{ view.recorded_overtime_minutes }} min and repeated clicks will not double-count. Click Clock in to start a fresh shift cycle.</p>
+    <p role="status"><strong>Your daily report is ready.</strong> Review it, then choose a city to send your work handoff.</p>
+    <a class="feature-action" href="{{ url_for('handoff.index', scenario=scenario, _anchor='daily-report') }}">Open final report</a>
   {% elif view.reminder_fired %}
     <p class="meta-line" style="margin-top: 14px;">{{ 'Review your overtime, then clock out when ready.' if view.reminder_now else 'Wrap-up reminder already delivered for this shift (not replayed on refresh).' }}</p>
   {% elif scenario != "real" %}

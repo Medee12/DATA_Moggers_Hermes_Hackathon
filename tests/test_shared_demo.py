@@ -245,6 +245,8 @@ class SharedDemoTests(unittest.TestCase):
         self.assertEqual(to_radu["action"], "held")
 
         # 5. Handoff shows Dec 1 cross-office holiday coverage updates
+        self.client.post("/logout?scenario=holiday_ro")
+        self.client.post("/login?scenario=holiday_ro", data={"account": "cluj"})
         handoff_dec1 = self.client.get("/handoff?scenario=holiday_ro").get_data(as_text=True)
         self.assertIn("Berlin and Dublin are covering EU backend on-call", handoff_dec1)
 

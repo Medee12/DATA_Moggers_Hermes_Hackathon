@@ -423,11 +423,18 @@
 <div class="handoff-notice {% if handoff_notice.error %}is-error{% endif %}" role="status">{{ handoff_notice.text }}</div>
 {% endif %}
 
-<section class="feature-preview" aria-labelledby="report-heading">
+<nav class="mode-controls" aria-label="Report sections">
+  <a class="mode-option" href="#daily-report">Daily report</a>
+  <a class="mode-option" href="#factory-test">Work handoff</a>
+  <a class="mode-option" href="#team-updates">Team updates</a>
+</nav>
+{% if factory_notice %}<p class="overtime-warning" role="status">{{ factory_notice }}</p>{% endif %}
+
+<section class="feature-preview" id="daily-report" aria-labelledby="report-heading">
   <div class="section-heading">
     <div>
       <div class="eyebrow">{{ report_date.strftime('%A, %d %B %Y') }} · {{ g.first_name }}</div>
-      <h2 id="report-heading">Your daily report</h2>
+      <h2 id="report-heading">{{ 'Your final daily report' if final_report else 'Your daily report · Preview' }}</h2>
     </div>
     {% if holiday_name %}
     <span class="status-pill">Public holiday · {{ holiday_name }}</span>
@@ -646,7 +653,41 @@
     <p class="meta-line" style="margin-top:8px;">No completed work logged for this date.</p>
     {% endif %}
   </div>
+  <h3>Overtime history</h3>
+  {% if streak >= warning_threshold %}
+  <p class="overtime-warning" role="status"><strong>Overtime warning</strong> · {{ streak }} consecutive calendar days with overtime. Consider stopping work and discussing the workload.</p>
+  {% endif %}
+  {% if overtime_days %}
+  <ul class="overtime-list">
+    {% for day in overtime_days %}
+    <li><time datetime="{{ day.date }}">{{ day.date }}</time> · {{ day.minutes }} min</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No overtime history recorded for this period.</p>
+  {% endif %}
+  <p class="meta-line">The warning appears after {{ warning_threshold }} consecutive calendar days with more than zero overtime.</p>
+
+  <h3>Tasks and time worked</h3>
+  <p class="meta-line">Each row compares completed tasks with time between clock-in and clock-out. Bars use separate scales, with values shown beside them.</p>
+  {% if chart %}
+  <div class="work-chart">
+    {% for row in chart %}
+    <div class="work-chart-row">
+      <strong><time datetime="{{ row.date }}">{{ row.date }}</time></strong>
+      <div class="work-chart-metric"><span>Tasks</span><span class="chart-track"><span class="chart-fill" style="width: {{ row.task_width }}%"></span></span><strong>{% if row.tasks is not none %}{{ row.tasks }}{% else %}Not available{% endif %}</strong></div>
+      <div class="work-chart-metric"><span>Time</span><span class="chart-track"><span class="chart-fill chart-fill-time" style="width: {{ row.time_width }}%"></span></span><strong>{% if row.minutes is not none %}{{ row.minutes // 60 }} h {{ row.minutes % 60 }} min{% else %}Not recorded{% endif %}</strong></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>No recorded work history for this date.</p>
+  {% endif %}
 </section>
+
+{% include 'handoff/factory.html' %}
+
+
 
 <!-- Send Handoff & Share Daily Report to Other Countries -->
 <section class="feature-preview" aria-labelledby="share-handoff-heading">
@@ -722,7 +763,7 @@
     <div class="share-foot">
       <label class="share-attach-toggle">
         <input type="checkbox" name="include_report" value="1" checked>
-        <span>Attach my daily report summary ({{ completed|length }} task{{ '' if completed|length == 1 else 's' }}{% if best_hour %}, peak {{ best_hour | join(', ') }}{% endif %})</span>
+        <span>Attach my daily report summary ({{ completed|length }} task{{ '' if completed|length == 1 else 's' }})</span>
       </label>
       <button type="submit">Send handoff &amp; report</button>
     </div>
@@ -730,7 +771,7 @@
 </section>
 
 <!-- Engineering Handoff Visual Timeline -->
-<section class="feature-preview" aria-labelledby="digest-heading">
+<section class="feature-preview" id="team-updates" aria-labelledby="digest-heading">
   <div class="section-heading">
     <div>
       <div class="eyebrow">Last 24 hours · {{ g.team.city }} time</div>
@@ -792,7 +833,7 @@
       <div class="handoff-card-foot">
         {% if item.acknowledged_by %}
         <span class="ack-badge">✓ Acknowledged by {{ item.acknowledged_by }}</span>
-        {% else %}
+        {% elif not item.outgoing %}
         <span class="meta-line" style="font-size:.82rem;">Awaiting next-shift owner</span>
         <form method="post" action="{{ url_for('handoff.acknowledge', update_id=item.id, scenario=scenario) }}">
           <button type="submit">Acknowledge handoff</button>
@@ -803,7 +844,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <p class="meta-line">No updates in the last 24 hours for this demo time.</p>
+  <p class="meta-line">No reports sent to {{ g.team.city }} in the last 24 hours.</p>
   {% endif %}
 </section>
 

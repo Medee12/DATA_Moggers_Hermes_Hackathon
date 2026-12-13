@@ -72,6 +72,7 @@ class MessageStore:
                     work_date TEXT NOT NULL,
                     shift_id TEXT NOT NULL,
                     minutes INTEGER NOT NULL,
+                    clock_out_at TEXT,
                     PRIMARY KEY (team_key, shift_id)
                 );
                 CREATE TABLE IF NOT EXISTS handoff_acknowledgments (
@@ -88,6 +89,17 @@ class MessageStore:
                     next_action TEXT NOT NULL,
                     report_summary TEXT NOT NULL DEFAULT '',
                     timestamp_utc TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS factory_handoffs (
+                    id TEXT PRIMARY KEY,
+                    sender_key TEXT NOT NULL,
+                    recipient_key TEXT NOT NULL,
+                    report_date TEXT NOT NULL,
+                    report_json TEXT NOT NULL,
+                    sent_at TEXT NOT NULL,
+                    acknowledged_by TEXT,
+                    acknowledged_at TEXT,
+                    UNIQUE (sender_key, report_date)
                 );
                 CREATE TABLE IF NOT EXISTS messages (
                     id TEXT PRIMARY KEY,
@@ -112,6 +124,9 @@ class MessageStore:
                 """
             )
             self._migrate_existing_schema(conn)
+            overtime_columns = {row["name"] for row in conn.execute("PRAGMA table_info(shift_overtime)")}
+            if "clock_out_at" not in overtime_columns:
+                conn.execute("ALTER TABLE shift_overtime ADD COLUMN clock_out_at TEXT")
 
             count = conn.execute("SELECT COUNT(*) FROM employee_status").fetchone()[0]
             if count == 0:
@@ -391,38 +406,42 @@ class MessageStore:
             self.set_clocked_off(team.key, False, reference_moment=reference_moment, clocked_in_override=False)
 
     def add_message(self, msg: dict[str, object]) -> None:
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO messages (
-                    id, sender_key, sender_name, recipient_key, recipient_name,
-                    recipient_city, body, status, urgent, off_work,
-                    next_window_label, next_window_iso, delivery_note,
-                    digest_batch_id, released_at, is_read, inbox_deleted, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    str(msg["id"]),
-                    str(msg["sender_key"]),
-                    str(msg["sender_name"]),
-                    str(msg["recipient_key"]),
-                    str(msg["recipient_name"]),
-                    str(msg.get("recipient_city", "")),
-                    str(msg["body"]),
-                    str(msg["status"]),
-                    1 if msg.get("urgent") else 0,
-                    1 if msg.get("off_work") else 0,
-                    str(msg["next_window_label"]),
-                    str(msg["next_window_iso"]),
-                    str(msg["delivery_note"]),
-                    str(msg.get("digest_batch_id", "")),
-                    str(msg.get("released_at", "")),
-                    1 if msg.get("is_read") else 0,
-                    1 if msg.get("inbox_deleted") else 0,
-                    now_iso,
-                ),
-            )
+            self._insert_message(conn, msg)
+
+    @staticmethod
+    def _insert_message(conn: sqlite3.Connection, msg: dict[str, object]) -> None:
+        now_iso = msg.get("created_at") or datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO messages (
+                id, sender_key, sender_name, recipient_key, recipient_name,
+                recipient_city, body, status, urgent, off_work,
+                next_window_label, next_window_iso, delivery_note,
+                digest_batch_id, released_at, is_read, inbox_deleted, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                str(msg["id"]),
+                str(msg["sender_key"]),
+                str(msg["sender_name"]),
+                str(msg["recipient_key"]),
+                str(msg["recipient_name"]),
+                str(msg.get("recipient_city", "")),
+                str(msg["body"]),
+                str(msg["status"]),
+                1 if msg.get("urgent") else 0,
+                1 if msg.get("off_work") else 0,
+                str(msg["next_window_label"]),
+                str(msg["next_window_iso"]),
+                str(msg["delivery_note"]),
+                str(msg.get("digest_batch_id", "")),
+                str(msg.get("released_at", "")),
+                1 if msg.get("is_read") else 0,
+                1 if msg.get("inbox_deleted") else 0,
+                now_iso,
+            ),
+        )
 
     def list_messages(
         self,
@@ -500,14 +519,14 @@ class MessageStore:
         """Return messages sent by the given user, newest first."""
         return self.list_messages(sender_key=sender_key, newest_first=True)
 
-    def release_held_messages(self, recipient_key: str | None = None) -> list[dict[str, object]]:
+    def release_held_messages(self, recipient_key: str | None = None, *, moment: datetime | None = None) -> list[dict[str, object]]:
         """Release all held messages for a recipient into their inbox as a Morning Digest."""
         to_release = self.list_messages(status="held", recipient_key=recipient_key)
         if not to_release:
             return []
 
         batch_id = uuid4().hex[:8]
-        released_at = datetime.now(timezone.utc).isoformat()
+        released_at = (moment or datetime.now(timezone.utc)).isoformat()
 
         with self._connect() as conn:
             for msg in to_release:
@@ -544,14 +563,18 @@ class MessageStore:
             ).fetchone()
         return row["clock_in_at"] if row else None
 
-    def save_overtime(self, team_key: str, work_date: str, shift_id: str, minutes: int) -> None:
+    def save_overtime(
+        self, team_key: str, work_date: str, shift_id: str, minutes: int,
+        clock_out_at: str | None = None,
+    ) -> None:
         with self._connect() as conn:
             conn.execute(
-                """INSERT INTO shift_overtime (team_key, work_date, shift_id, minutes)
-                   VALUES (?, ?, ?, ?)
+                """INSERT INTO shift_overtime (team_key, work_date, shift_id, minutes, clock_out_at)
+                   VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(team_key, shift_id)
-                   DO UPDATE SET work_date = excluded.work_date, minutes = excluded.minutes""",
-                (team_key, work_date, shift_id, minutes),
+                   DO UPDATE SET work_date = excluded.work_date, minutes = excluded.minutes,
+                                 clock_out_at = COALESCE(excluded.clock_out_at, shift_overtime.clock_out_at)""",
+                (team_key, work_date, shift_id, minutes, clock_out_at),
             )
             conn.execute("DELETE FROM active_shifts WHERE team_key = ?", (team_key,))
 
@@ -562,6 +585,17 @@ class MessageStore:
                 (team_key, work_date),
             ).fetchone()
         return int(row["total"]) if row["total"] is not None else None
+
+    def overtime_history(self, team_key: str, through_date: str) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT work_date, shift_id, minutes, clock_out_at
+                   FROM shift_overtime
+                   WHERE team_key = ? AND work_date <= ?
+                   ORDER BY work_date DESC, shift_id""",
+                (team_key, through_date),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def acknowledge_update(self, update_id: int, name: str) -> None:
         with self._connect() as conn:
@@ -640,8 +674,54 @@ class MessageStore:
             })
         return results
 
+    def send_factory_handoff(self, msg: dict, report: dict, sent_at: str) -> bool:
+        """Save the report and its ordinary message together, once per sender/day."""
+        with self._connect() as conn:
+            inserted = conn.execute(
+                """INSERT OR IGNORE INTO factory_handoffs
+                   (id, sender_key, recipient_key, report_date, report_json, sent_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (msg["id"], msg["sender_key"], msg["recipient_key"],
+                 report["date"], json.dumps(report), sent_at),
+            ).rowcount
+            if inserted:
+                self._insert_message(conn, {**msg, "created_at": sent_at})
+        return bool(inserted)
+
+    def factory_handoffs(self, team_key: str) -> list[dict]:
+        """Return this company's sent/received handoffs and their delivery state."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """SELECT h.*, m.status, m.sender_name, m.recipient_name
+                   FROM factory_handoffs h JOIN messages m ON m.id = h.id
+                   WHERE h.sender_key = ? OR h.recipient_key = ?
+                   ORDER BY h.sent_at DESC""",
+                (team_key, team_key),
+            ).fetchall()
+        return [{**dict(row), "report": json.loads(row["report_json"])} for row in rows]
+
+    def acknowledge_factory_handoff(
+        self, handoff_id: str, recipient_key: str, name: str, now: str,
+    ) -> bool:
+        """Only the recipient can acknowledge a delivered handoff, once."""
+        with self._connect() as conn:
+            updated = conn.execute(
+                """UPDATE factory_handoffs
+                   SET acknowledged_by = COALESCE(acknowledged_by, ?),
+                       acknowledged_at = COALESCE(acknowledged_at, ?)
+                   WHERE id = ? AND recipient_key = ?
+                     AND julianday(sent_at) <= julianday(?)
+                     AND EXISTS (SELECT 1 FROM messages m
+                                 WHERE m.id = factory_handoffs.id
+                                   AND m.status IN ('delivered', 'digest'))""",
+                (name, now, handoff_id, recipient_key, now),
+            ).rowcount
+        return bool(updated)
+
     def reset_report(self) -> None:
         with self._connect() as conn:
+            conn.execute("DELETE FROM messages WHERE id IN (SELECT id FROM factory_handoffs)")
+            conn.execute("DELETE FROM factory_handoffs")
             conn.execute("DELETE FROM active_shifts")
             conn.execute("DELETE FROM shift_overtime")
             conn.execute("DELETE FROM handoff_acknowledgments")
@@ -649,6 +729,7 @@ class MessageStore:
 
     def reset_messages(self) -> None:
         with self._connect() as conn:
+            conn.execute("DELETE FROM factory_handoffs")
             conn.execute("DELETE FROM active_shifts")
             conn.execute("DELETE FROM messages")
             conn.execute("DELETE FROM employee_status")
