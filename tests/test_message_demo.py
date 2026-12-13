@@ -447,7 +447,19 @@ class MessageFlowTests(unittest.TestCase):
 
         store = MessageStore(self.db_path)
         names = store.get_team_names()
-        self.assertEqual(names, {"cluj": "Ana", "berlin": "Luca", "new_york": "Sam"})
+        self.assertEqual(
+            names,
+            {
+                "cluj": "Ana",
+                "berlin": "Luca",
+                "new_york": "Sam",
+                "cluj_radu": "Radu",
+                "dublin": "Nora",
+                "amsterdam": "Daan",
+                "sao_paulo": "Mateo",
+                "toronto": "Priya",
+            },
+        )
         inbox = store.list_inbox("cluj")
         self.assertEqual(len(inbox), 1)
         self.assertEqual(inbox[0]["sender_key"], "berlin")
@@ -464,7 +476,10 @@ class MessageFlowTests(unittest.TestCase):
     def test_seed_demo_populates_consistent_employees_and_messages(self):
         store = seed_demo_data(db_path=self.db_path)
         statuses = store.get_employee_statuses()
-        self.assertEqual(list(statuses.keys()), ["cluj", "berlin", "new_york"])
+        self.assertEqual(
+            list(statuses.keys()),
+            ["cluj", "berlin", "new_york", "cluj_radu", "dublin", "amsterdam", "sao_paulo", "toronto"],
+        )
         self.assertTrue(statuses["cluj"]["clocked_off"])
         self.assertEqual(statuses["berlin"]["name"], "Luca")
         self.assertEqual(statuses["new_york"]["name"], "Sam")

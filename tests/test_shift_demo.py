@@ -148,7 +148,7 @@ class ShiftRoutesTests(unittest.TestCase):
         self.assertIn(b"Message windows", initial.data)
         self.assertIn(b"Browser tabs", initial.data)
         # Verify integration with Mede's updated base.html walkthrough nav.
-        self.assertIn(b"Next: Messages", initial.data)
+        self.assertIn(b"Next: Relay", initial.data)
 
         # The user clocks in before simulating after-hours work.
         self.client.post("/shifts/clock-in?scenario=planning")

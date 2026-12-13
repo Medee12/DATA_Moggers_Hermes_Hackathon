@@ -18,7 +18,7 @@ from flask import (
     url_for,
 )
 
-from core.demo import HOME, SCENARIOS, get_snapshot, local_shift
+from core.demo import HOME, SCENARIOS, get_snapshot, holiday_for, local_shift, non_working_reason
 from features.messages.domain import (
     evaluate_send,
     format_local_moment,
@@ -38,7 +38,7 @@ def _get_store() -> MessageStore:
 
 def _resolve_now() -> datetime:
     phase = session.get("demo_phase") or request.args.get("scenario")
-    return get_snapshot(phase, g.clock_team)
+    return get_snapshot(phase, g.clock_team, getattr(g, "demo_date", None))
 
 
 def _scenario_arg() -> str | None:
@@ -81,10 +81,19 @@ def _build_state(store: MessageStore, now: datetime, viewer_key: str) -> dict[st
         start, end = local_shift(team, now)
         local_dt = now.astimezone(start.tzinfo)
         clocked_off = _is_effective_clocked_off(store, team, now)
+        holiday_name = holiday_for(team, now)
+        off_reason = non_working_reason(team, now)
+        off_badge = (
+            f"Public holiday · {holiday_name}"
+            if holiday_name
+            else (off_reason or "")
+        )
         if store.is_clocked_off(team.key):
-            status_label = "Clocked out"
+            status_label = off_badge or "Clocked out"
         elif store.is_clocked_in_override(team.key):
             status_label = "Clocked in"
+        elif off_badge:
+            status_label = off_badge
         else:
             status_label = "Scheduled off duty" if clocked_off else "Scheduled on duty"
         next_start = next_shift_start(team, now)
@@ -96,7 +105,9 @@ def _build_state(store: MessageStore, now: datetime, viewer_key: str) -> dict[st
             "name": names.get(team.key, team.key.title()),
             "city": team.city,
             "clock": f"{local_dt:%H:%M} {local_dt.tzname()}",
-            "shift": f"{start:%H:%M}–{end:%H:%M}",
+            "shift": off_reason if off_reason else f"{start:%H:%M}–{end:%H:%M}",
+            "holiday": holiday_name,
+            "off_reason": off_reason,
             "clocked_off": clocked_off,
             "status_label": status_label,
             "on_shift": not clocked_off,
@@ -219,7 +230,7 @@ def _toggle_employee_availability(store: MessageStore, now: datetime, team_key: 
         store.set_clocked_off(team_key, False, reference_moment=now, clocked_in_override=True)
         if team_key == g.team.key:
             session["shift_clocked_out"] = False
-        released = store.release_held_messages(recipient_key=team_key)
+        released = store.release_held_messages(recipient_key=team_key, moment=now)
         count = len(released)
         if count > 0:
             plural = "message" if count == 1 else "messages"

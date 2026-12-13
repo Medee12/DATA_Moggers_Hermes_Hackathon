@@ -54,21 +54,21 @@ class HandoffIntegrationTests(unittest.TestCase):
         page = self.client.get("/handoff?scenario=morning").get_data(as_text=True)
         self.assertIn("Wednesday, 09 December 2026", page)
         self.assertIn("<strong>5 min</strong>", page)
-        self.assertIn("Reviewed the turbine cooling test.", page)
+        self.assertIn("Shipped idempotency keys for the checkout webhook handler (PR #412).", page)
         self.assertIn("12:00–13:00", page)
         self.assertIn("Previous three workdays averaged 1.7 tasks per day", page)
+        self.assertIn("+20%", page)
         self.assertIn("Overtime warning", page)
         self.assertIn("3 consecutive calendar days", page)
         self.assertIn("1 h 10 min", page)
         self.assertIn("2026-12-07", page)
         self.assertIn("Overtime history", page)
-        self.assertIn("-40%", page)
         self.assertIn("Routine messages held", page)
         self.assertIn("<strong>2</strong>", page)
         self.assertIn("Urgent messages delivered", page)
         self.assertIn("<strong>1</strong>", page)
         self.assertNotIn("Acknowledged by Luca", page)
-        self.assertNotIn("Turbine B cooling cycle", page)
+        self.assertNotIn("Deployed payments-api v2.4.1", page)
         state = self.client.get("/messages/api/state?scenario=morning").get_json()
         self.assertEqual(len(state["digest_messages"]), 2)
 
@@ -125,22 +125,22 @@ class HandoffIntegrationTests(unittest.TestCase):
         # Team updates stay recipient-specific; Factory Test now requires a send.
         self.client.get("/?scenario=overlap&select_time=1")
         ana = self.client.get("/handoff?scenario=overlap").get_data(as_text=True)
-        self.assertIn("Security patch applied", ana)
+        self.assertIn("Rotated TLS certificates", ana)
         self.assertNotIn("temperature sensor sent intermittent readings", ana)
         self.assertEqual(self.client.post("/handoff/acknowledge/3?scenario=overlap").status_code, 404)
 
         self.client.post("/logout?scenario=overlap")
         self.client.post("/login?scenario=overlap", data={"account": "berlin"})
         luca = self.client.get("/handoff?scenario=overlap").get_data(as_text=True)
-        self.assertIn("Turbine B cooling cycle", luca)
+        self.assertIn("Deployed payments-api v2.4.1", luca)
         self.assertNotIn("temperature sensor sent intermittent readings", luca)
-        self.assertNotIn("Security patch applied", luca)
+        self.assertNotIn("Rotated TLS certificates", luca)
 
         self.client.post("/logout?scenario=overlap")
         self.client.post("/login?scenario=overlap", data={"account": "new_york"})
         sam = self.client.get("/handoff?scenario=overlap").get_data(as_text=True)
         self.assertNotIn("temperature sensor sent intermittent readings", sam)
-        self.assertNotIn("Security patch applied", sam)
+        self.assertNotIn("Rotated TLS certificates", sam)
         self.assertEqual(self.client.post("/handoff/acknowledge/3?scenario=overlap").status_code, 404)
 
     def test_overtime_migration_keeps_previously_recorded_rows(self):
@@ -189,6 +189,55 @@ class HandoffIntegrationTests(unittest.TestCase):
         with patch("features.handoff.get_snapshot", return_value=datetime(2030, 1, 1, tzinfo=timezone.utc)):
             page = self.client.get("/handoff?scenario=real").get_data(as_text=True)
         self.assertIn("No reports sent to Cluj-Napoca in the last 24 hours", page)
+
+    def test_send_handoff_and_report_to_selected_countries_respects_holidays_and_ack(self):
+        # Switch to Thursday, 26 Nov 2026 (US Thanksgiving: Sam in NY is off; Luca in Berlin is on shift).
+        self.client.get("/?date=2026-11-26&scenario=overlap&select_time=1")
+
+        resp = self.client.post(
+            "/handoff/send?scenario=overlap",
+            data={
+                "recipients": ["berlin", "new_york"],
+                "fact": "Payments load test passed 3x peak traffic.",
+                "next_action": "Watch checkout latency after US market open.",
+                "include_report": "1",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Luca (Berlin: delivered now)", html)
+        self.assertIn("Sam (New York: held until Fri 27 Nov · 09:00 EST — Thanksgiving Day (United States))", html)
+        self.assertIn("Payments load test passed 3x peak traffic.", html)
+        self.assertIn("Daily report (Thu 26 Nov): 1 task completed", html)
+        self.assertIn("Luca · Berlin", html)
+        self.assertIn("Sam · New York", html)
+
+        # Verify Messages delivery: delivered to Luca immediately, held for Sam on Thanksgiving.
+        store = MessageStore(self.db_path)
+        self.assertEqual(len(store.list_inbox("berlin")), 1)
+        self.assertIn("[Handoff & Report] Payments load test passed 3x peak traffic.", store.list_inbox("berlin")[0]["body"])
+        self.assertEqual(store.list_inbox("new_york"), [])
+        self.assertEqual(len(store.list_messages(status="held", recipient_key="new_york")), 1)
+
+        for account in ("new_york", "dublin"):
+            self.client.post("/logout")
+            self.client.post("/login", data={"account": account})
+            page = self.client.get("/handoff?scenario=overlap").get_data(as_text=True)
+            self.assertNotIn("Payments load test passed 3x peak traffic.", page)
+            self.assertEqual(self.client.post("/handoff/acknowledge/1000?scenario=overlap").status_code, 404)
+        self.assertNotIn("overtime", store.list_inbox("berlin")[0]["body"].lower())
+
+        # Luca logs in and acknowledges Ana's shared handoff (id=1000).
+        self.client.post("/logout")
+        self.client.post("/login", data={"account": "berlin"})
+        ack_resp = self.client.post("/handoff/acknowledge/1000?scenario=overlap", follow_redirects=True)
+        self.assertEqual(ack_resp.status_code, 200)
+        self.assertIn("Acknowledged by Luca", ack_resp.get_data(as_text=True))
+
+        # Demo reset clears shared handoffs too.
+        self.client.post("/demo/reset")
+        self.assertEqual(store.list_shared_handoffs(), [])
 
 
 if __name__ == "__main__":

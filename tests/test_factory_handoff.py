@@ -71,7 +71,8 @@ class FactoryHandoffTests(unittest.TestCase):
         ack_url = f"/handoff/factory/{handoff_id}/acknowledge"
         payload = records[0]["report"]
         self.assertEqual(set(payload), {"date", "tasks", "case"})
-        self.assertEqual(payload["tasks"], ["Reviewed the turbine cooling test."])
+        self.assertEqual(payload["tasks"], ["Shipped idempotency keys for the checkout webhook handler (PR #412).",
+                                            "Reviewed composite database index migration for billing_events."])
         body = store.list_messages(sender_key="cluj")[0]["body"]
         self.assertNotIn("overtime", body.lower())
         self.assertNotIn("work hours", body.lower())
@@ -104,7 +105,8 @@ class FactoryHandoffTests(unittest.TestCase):
         self.assertIn("Handoff queued for Berlin", page)
         store = MessageStore(self.db_path)
         record = store.factory_handoffs("new_york")[0]
-        self.assertEqual(record["report"]["tasks"], ["Checked the line monitor."])
+        self.assertEqual(record["report"]["tasks"], ["Traced /v2/auth/token 502 spike in Datadog back to us-east-1 Redis failover.",
+                          "Updated on-call runbook thresholds for synthetic API latency monitors."])
         self.assertEqual(record["status"], "held")
         ack_url = f"/handoff/factory/{record['id']}/acknowledge"
         self.switch("berlin")
@@ -126,7 +128,8 @@ class FactoryHandoffTests(unittest.TestCase):
         self.assertEqual(self.send("cluj").status_code, 302)
         record = MessageStore(self.db_path).factory_handoffs("berlin")[0]
         self.assertEqual(record["sent_at"], "2026-12-09T16:05:00+00:00")
-        self.assertEqual(record["report"]["tasks"], ["Verified the gateway after the patch."])
+        self.assertEqual(record["report"]["tasks"], ["Verified zero-downtime rollout on the EU Kubernetes ingress gateway.",
+                          "Tuned Prometheus alert rules to eliminate noisy staging pages."])
         self.assertEqual(record["status"], "held")  # 18:05 in Cluj.
 
     def test_rewinding_before_clock_out_cannot_send_or_acknowledge(self):
@@ -144,14 +147,15 @@ class FactoryHandoffTests(unittest.TestCase):
 
     def test_task_snapshot_stops_at_clock_out_and_messages_reset_clears_handoffs(self):
         self.switch("new_york")
-        self.client.get("/?scenario=overlap&select_time=1")  # Before Sam's example completion.
+        self.client.get("/?scenario=overlap&select_time=1")  # Between Sam's first and second completed tasks.
         self.client.post("/shifts/clock-in")
         self.client.post("/shifts/clock-out")
         self.client.get("/?scenario=after_five&select_time=1")
         self.client.get("/handoff")
         self.send("berlin")
         store = MessageStore(self.db_path)
-        self.assertEqual(store.factory_handoffs("new_york")[0]["report"]["tasks"], [])
+        self.assertEqual(store.factory_handoffs("new_york")[0]["report"]["tasks"],
+                         ["Traced /v2/auth/token 502 spike in Datadog back to us-east-1 Redis failover."])
         store.reset_messages()
         self.assertEqual(store.factory_handoffs("new_york"), [])
         self.assertIsNotNone(store.get_overtime("new_york", "2026-12-09"))

@@ -14,31 +14,51 @@
     {% if scenario != 'real' %}
   <form class="scenario-control" method="get">
     <input type="hidden" name="select_time" value="1">
-    <label for="scenario">Simulated demo time</label>
-    <select name="scenario" id="scenario">
-      {% for key, label in scenarios.items() if key != "real" %}
+    <label for="demo-date">Calendar date &amp; time</label>
+    <input type="date" id="demo-date" name="date" value="{{ demo_date_iso }}" aria-label="Calendar date">
+    <select name="scenario" id="scenario" aria-label="Time of day">
+      {% for key, label in scenarios.items() if key not in ("real", "holiday_ro") %}
         <option value="{{ key }}" {% if key == scenario %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-    <button type="submit">Update time</button>
+    <button type="submit">Update date &amp; time</button>
   </form>
     {% endif %}
   </div>
 </header>
 
+{% if scenario != 'real' %}
+<div class="date-presets" aria-label="Quick calendar dates">
+  <span class="eyebrow">Try a calendar date</span>
+  {% for preset in demo_date_presets %}
+    <a class="date-preset {% if preset.date == demo_date_iso %}active{% endif %}"
+       href="{{ url_for('overview', date=preset.date, scenario='overlap', select_time=1) }}"
+       {% if preset.date == demo_date_iso %}aria-current="true"{% endif %}>{{ preset.label }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
 <div class="demo-label">
   <h2>{{ 'Real-time workday' if scenario == 'real' else 'Simulated workday' }}</h2>
-  <p class="meta-line">{{ 'Times use the current clock. Schedules are demo data.' if scenario == 'real' else 'The schedule and statuses below use the selected demo time.' }}</p>
+  <p class="meta-line">{{ 'Times use the live clock across all engineering offices.' if scenario == 'real' else 'The schedule and statuses below use the selected demo time.' }}</p>
 </div>
 
 <div class="overview-grid">
   <section class="hero-card" aria-labelledby="golden-heading">
-    <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
+    {% set logo_id = 'hero-overview' %}
+    {% set logo_class = 'sun-large' %}
+    {% include '_logo_svg.html' %}
     <div class="eyebrow">Scheduled shift overlap</div>
     <h2 id="golden-heading">Golden hour</h2>
     <div class="big-time">{{ view.overlap_label }}</div>
-    <p>{{ g.team.city }} local time · All three teams are scheduled to work. Check the planner for meetings and focus time.</p>
-    <div class="card-foot"><span class="status-pill">{{ 'Open now' if view.in_overlap else 'Outside overlap' }}</span>
+    {% if view.all_weekend %}
+      <p>It is a weekend across all offices. No team shifts are scheduled today — next working day starts {{ view.home_next_work }}.</p>
+    {% elif view.holiday_people %}
+      <p>{{ view.holiday_people | join(', ') }} off for {{ view.holiday_names | join(', ') }}. Open the team planner to schedule with the remaining working teammates.</p>
+    {% else %}
+      <p>{{ g.team.city }} local time · All {{ view.rows|length }} teammates are scheduled to work. Check the planner for meetings and focus time.</p>
+    {% endif %}
+    <div class="card-foot"><span class="status-pill">{{ 'Weekend' if view.all_weekend else ('Holiday in team' if view.holiday_people else ('Open now' if view.in_overlap else 'Outside overlap')) }}</span>
       <a href="{{ url_for('planner.index', scenario=scenario) }}">Open team planner <span aria-hidden="true">→</span></a>
     </div>
   </section>
@@ -57,36 +77,51 @@
       </div>
       {% endif %}
     </div>
-    {% if view.minutes_to_start > 0 %}
+    {% if view.home_off_reason %}
+      <p>Off today for <strong>{{ view.home_off_reason }}</strong>. Next shift starts {{ view.home_next_work }}.</p>
+    {% elif view.minutes_to_start > 0 %}
       <p>{{ view.minutes_to_start }} minutes until your scheduled shift starts at 09:00.</p>
     {% elif view.minutes_to_end > 0 %}
       <p>{{ view.minutes_to_end }} minutes until your scheduled clock-out at 17:00.</p>
     {% else %}
       <p>{{ -view.minutes_to_end }} minutes past your scheduled clock-out at 17:00.</p>
     {% endif %}
-    <div class="card-foot"><span class="status-pill">{{ 'Before shift' if view.minutes_to_start > 0 else ('Within shift' if view.minutes_to_end > 0 else 'After shift') }}</span>
+    <div class="card-foot"><span class="status-pill">{{ 'Public holiday' if view.home_holiday else ('Weekend' if view.home_off_reason else ('Before shift' if view.minutes_to_start > 0 else ('Within shift' if view.minutes_to_end > 0 else 'After shift'))) }}</span>
       <a href="{{ url_for('shifts.index', scenario=scenario) }}">View shift <span aria-hidden="true">→</span></a>
     </div>
   </section>
 </div>
 
-<section class="timeline-card" aria-labelledby="hours-heading">
-  <div class="section-heading">
-    <div><div class="eyebrow">Team schedule</div><h2 id="hours-heading">Working hours</h2></div>
-    <div class="legend"><span><i class="legend-key work"></i> Shift</span> <span><i class="legend-key shared"></i> Golden hour</span></div>
-  </div>
-  <div class="time-axis" aria-hidden="true"><div></div><div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
-  {% for row in view.rows %}
-    <div class="timeline-row">
-      <div class="city"><span>{{ row.city }}</span><small>{{ row.clock }} {{ row.zone }} · {{ 'On shift' if row.on_shift else 'Off shift' }}</small></div>
-      <div class="track" role="img" aria-label="{{ row.city }} works {{ row.local_hours }} local time. Team overlap {{ view.overlap_label }} {{ g.team.city }} time.">
-        <span class="work-band" style="left:{{ row.left }}%;width:{{ row.width }}%"></span>
-        <span class="shared-band" style="left:{{ view.shared_left }}%;width:{{ view.shared_width }}%"></span>
-        <span class="now-marker" style="left:{{ view.now_left }}%"></span>
-      </div>
+<div class="cal-layout" style="margin-top:20px;margin-bottom:0;">
+  {% if scenario != 'real' %}
+    {% set cal_widget_id = 'overview-calendar' %}
+    {% set cal_target_url = url_for('overview') %}
+    {% set cal_selected_iso = demo_date_iso %}
+    {% include '_calendar_widget.html' %}
+  {% endif %}
+
+  <section class="timeline-card" aria-labelledby="hours-heading" style="margin-top:0;{% if scenario == 'real' %}grid-column:1 / -1;{% endif %}">
+    <div class="section-heading">
+      <div><div class="eyebrow">Team schedule</div><h2 id="hours-heading">Working hours</h2></div>
+      <div class="legend"><span><i class="legend-key work"></i> Shift</span> <span><i class="legend-key shared"></i> Golden hour</span></div>
     </div>
-  {% endfor %}
-  <p class="timeline-note">Timeline in {{ g.team.city }} time. The vertical line marks {{ view.home_clock }}.</p>
-</section>
+    <div class="time-axis" aria-hidden="true"><div></div><div class="axis-labels"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>
+    {% for row in view.rows %}
+      <div class="timeline-row">
+        <div class="city"><span>{{ row.name }} · {{ row.city }}</span><small>{{ row.clock }} {{ row.zone }} · {{ row.off_reason if row.off_reason else ('On shift' if row.on_shift else 'Off shift') }}</small></div>
+        <div class="track" role="img" aria-label="{{ row.name }} in {{ row.city }} {% if row.off_reason %}is off for {{ row.off_reason }}{% else %}works {{ row.local_hours }} local time{% endif %}. Team overlap {{ view.overlap_label }} {{ g.team.city }} time.">
+          {% if not row.off_reason %}
+          <span class="work-band" style="left:{{ row.left }}%;width:{{ row.width }}%"></span>
+          {% endif %}
+          {% if view.shared_width > 0 %}
+          <span class="shared-band" style="left:{{ view.shared_left }}%;width:{{ view.shared_width }}%"></span>
+          {% endif %}
+          <span class="now-marker" style="left:{{ view.now_left }}%"></span>
+        </div>
+      </div>
+    {% endfor %}
+    <p class="timeline-note">Timeline in {{ g.team.city }} time. The vertical line marks {{ view.home_clock }}.</p>
+  </section>
+</div>
 <script src="{{ url_for('static', filename='live_clocks.js') }}" defer></script>
 {% endblock %}

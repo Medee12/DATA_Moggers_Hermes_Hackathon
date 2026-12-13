@@ -8,57 +8,55 @@ class TestHandoffDomain(unittest.TestCase):
         # Snapshot at 14:30 UTC on Dec 9
         snapshot = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
         digest = get_digest(snapshot)
-        
+
         # Should include:
         # id 1: Dec 8, 16:45 (within 24h)
         # id 2: Dec 9, 00:15 (within 24h)
         # Factory Test is sent explicitly, outside the static digest.
-        
+
         # Should exclude:
         # id 4: Dec 7, 09:00 (stale)
         # id 5: Dec 9, 16:05 (future)
-        
+
         ids = {item["id"] for item in digest}
-        self.assertIn(1, ids)
-        self.assertIn(2, ids)
-        self.assertNotIn(3, ids)
+        for active_id in (1, 2, 3, 6, 7, 8, 9, 10):
+            self.assertIn(active_id, ids)
         self.assertNotIn(4, ids)
         self.assertNotIn(5, ids)
-        self.assertEqual(len(digest), 2)
+        self.assertEqual(len(digest), 8)
 
     def test_digest_sorting(self):
         snapshot = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
         digest = get_digest(snapshot)
-        
+
         # Most recent first
-        self.assertEqual(digest[0]["id"], 2) # 00:15
-        self.assertEqual(digest[1]["id"], 1) # 16:45 (prev day)
+        self.assertEqual([item["id"] for item in digest], [3, 10, 9, 8, 7, 6, 2, 1])
 
     def test_acknowledge_handoff_idempotent(self):
         acks = set()
         acks = acknowledge_handoff(acks, 1)
         self.assertEqual(acks, {1})
-        
+
         # Repeating should not change the set
         acks = acknowledge_handoff(acks, 1)
         self.assertEqual(acks, {1})
-        
+
         acks = acknowledge_handoff(acks, 2)
         self.assertEqual(acks, {1, 2})
 
     def test_digest_edge_cases(self):
         # Exactly on the start boundary (24h ago)
         snapshot = datetime(2026, 12, 9, 14, 30, tzinfo=timezone.utc)
-        # Create a temporary list of updates for this test if needed, 
+        # Create a temporary list of updates for this test if needed,
         # but using the fixed UPDATES is fine if we check the boundaries.
-        
-        # Update 1 is at 16:45 on Dec 8. 
+
+        # Update 1 is at 16:45 on Dec 8.
         # If snapshot is 16:45 on Dec 9, it should be included.
         snapshot_exact = datetime(2026, 12, 9, 16, 45, tzinfo=timezone.utc)
         digest = get_digest(snapshot_exact)
         ids = {item["id"] for item in digest}
         self.assertIn(1, ids)
-        
+
         # If snapshot is 16:45:01 on Dec 10, it should be excluded.
         snapshot_stale = datetime(2026, 12, 10, 16, 45, 1, tzinfo=timezone.utc)
         digest = get_digest(snapshot_stale)

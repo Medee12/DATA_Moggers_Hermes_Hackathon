@@ -5,27 +5,30 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from core.demo import TEAMS, Team, local_shift
+from core.demo import (
+    DEMO_NAMES,
+    TEAMS,
+    Team,
+    holiday_for,
+    local_shift,
+    next_working_shift_start,
+    non_working_reason,
+)
 
-DEMO_NAMES = {"cluj": "Ana", "berlin": "Luca", "new_york": "Sam"}
 TEAMS_BY_KEY = {team.key: team for team in TEAMS}
 
 
 def is_on_shift(team: Team, moment: datetime) -> bool:
-    """Return True when moment falls inside the team's local work window."""
+    """Return True when moment falls inside the team's local work window (excluding holidays/weekends)."""
+    if non_working_reason(team, moment):
+        return False
     start, end = local_shift(team, moment)
     return start <= moment < end
 
 
 def next_shift_start(team: Team, moment: datetime) -> datetime:
-    """Return the start of the team's next scheduled local shift."""
-    zone = ZoneInfo(team.zone)
-    local_now = moment.astimezone(zone)
-    today_start, _ = local_shift(team, moment)
-    if local_now < today_start:
-        return today_start
-    tomorrow = local_now.date() + timedelta(days=1)
-    return datetime.combine(tomorrow, time(team.start_hour), zone)
+    """Return the start of the team's next scheduled working shift, skipping national holidays."""
+    return next_working_shift_start(team, moment)
 
 
 def format_local_moment(moment: datetime, team: Team) -> str:
@@ -101,11 +104,19 @@ def evaluate_send(
             },
         }
 
-    prompt_text = (
-        f"{recipient_name} is clocked off until {next_window_label}. "
-        f"Your message will be held out of their inbox until they clock in. "
-        f"Send as Standard (held until shift) or Mark as Urgent (deliver now)?"
-    )
+    off_reason = non_working_reason(recipient, now)
+    if off_reason:
+        prompt_text = (
+            f"{recipient_name} is off today for {off_reason} (next shift: {next_window_label}). "
+            f"Your message will be held out of their inbox until they return. "
+            f"Send as Standard (held until shift) or Mark as Urgent (deliver now)?"
+        )
+    else:
+        prompt_text = (
+            f"{recipient_name} is clocked off until {next_window_label}. "
+            f"Your message will be held out of their inbox until they clock in. "
+            f"Send as Standard (held until shift) or Mark as Urgent (deliver now)?"
+        )
     return {
         "action": "ask_urgency",
         "pending": {

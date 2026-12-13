@@ -79,6 +79,17 @@ class MessageStore:
                     update_id INTEGER PRIMARY KEY,
                     acknowledged_by TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS shared_handoffs (
+                    id INTEGER PRIMARY KEY,
+                    sender_key TEXT NOT NULL,
+                    sender_name TEXT NOT NULL,
+                    sender_city TEXT NOT NULL,
+                    recipients_json TEXT NOT NULL,
+                    fact TEXT NOT NULL,
+                    next_action TEXT NOT NULL,
+                    report_summary TEXT NOT NULL DEFAULT '',
+                    timestamp_utc TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS factory_handoffs (
                     id TEXT PRIMARY KEY,
                     sender_key TEXT NOT NULL,
@@ -508,14 +519,14 @@ class MessageStore:
         """Return messages sent by the given user, newest first."""
         return self.list_messages(sender_key=sender_key, newest_first=True)
 
-    def release_held_messages(self, recipient_key: str | None = None) -> list[dict[str, object]]:
+    def release_held_messages(self, recipient_key: str | None = None, *, moment: datetime | None = None) -> list[dict[str, object]]:
         """Release all held messages for a recipient into their inbox as a Morning Digest."""
         to_release = self.list_messages(status="held", recipient_key=recipient_key)
         if not to_release:
             return []
 
         batch_id = uuid4().hex[:8]
-        released_at = datetime.now(timezone.utc).isoformat()
+        released_at = (moment or datetime.now(timezone.utc)).isoformat()
 
         with self._connect() as conn:
             for msg in to_release:
@@ -600,6 +611,69 @@ class MessageStore:
             ).fetchall()
         return {row["update_id"]: row["acknowledged_by"] for row in rows}
 
+    def add_shared_handoff(
+        self,
+        *,
+        sender_key: str,
+        sender_name: str,
+        sender_city: str,
+        recipient_keys: list[str],
+        fact: str,
+        next_action: str,
+        report_summary: str,
+        timestamp_utc: datetime,
+    ) -> int:
+        with self._connect() as conn:
+            row = conn.execute("SELECT COALESCE(MAX(id), 999) AS max_id FROM shared_handoffs").fetchone()
+            next_id = max(1000, int(row["max_id"]) + 1)
+            conn.execute(
+                """
+                INSERT INTO shared_handoffs (
+                    id, sender_key, sender_name, sender_city, recipients_json,
+                    fact, next_action, report_summary, timestamp_utc
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    next_id,
+                    sender_key,
+                    sender_name,
+                    sender_city,
+                    json.dumps(list(recipient_keys)),
+                    fact,
+                    next_action,
+                    report_summary,
+                    timestamp_utc.astimezone(timezone.utc).isoformat(),
+                ),
+            )
+        return next_id
+
+    def list_shared_handoffs(self) -> list[dict[str, object]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM shared_handoffs ORDER BY timestamp_utc DESC, id DESC"
+            ).fetchall()
+        results: list[dict[str, object]] = []
+        for row in rows:
+            ts = datetime.fromisoformat(row["timestamp_utc"]).astimezone(timezone.utc)
+            try:
+                recips = json.loads(row["recipients_json"] or "[]")
+            except json.JSONDecodeError:
+                recips = []
+            results.append({
+                "id": int(row["id"]),
+                "sender_key": str(row["sender_key"]),
+                "owner": str(row["sender_name"]),
+                "owner_city": str(row["sender_city"]),
+                "recipient_keys": [str(k) for k in recips],
+                "fact": str(row["fact"]),
+                "next_action": str(row["next_action"]),
+                "report_summary": str(row["report_summary"]),
+                "timestamp": ts,
+                "timestamp_iso": ts.isoformat(),
+                "is_shared": True,
+            })
+        return results
+
     def send_factory_handoff(self, msg: dict, report: dict, sent_at: str) -> bool:
         """Save the report and its ordinary message together, once per sender/day."""
         with self._connect() as conn:
@@ -651,6 +725,7 @@ class MessageStore:
             conn.execute("DELETE FROM active_shifts")
             conn.execute("DELETE FROM shift_overtime")
             conn.execute("DELETE FROM handoff_acknowledgments")
+            conn.execute("DELETE FROM shared_handoffs")
 
     def reset_messages(self) -> None:
         with self._connect() as conn:

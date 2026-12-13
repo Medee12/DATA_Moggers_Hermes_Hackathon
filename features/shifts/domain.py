@@ -50,7 +50,7 @@ SESSION_DEMO_PHASE = "demo_phase"
 
 @dataclass(frozen=True)
 class WorkTabInterval:
-    """Represents a fictional or reported work-tab interval after shift end."""
+    """Represents a simulated or reported work-tab interval after shift end."""
 
     interval_id: str
     start: datetime
@@ -60,9 +60,14 @@ class WorkTabInterval:
     tab_title: str = "Work tab (Simulated)"
 
 
-def resolve_shift_moment(scenario: str | None, demo_phase: str | None = None, team: Team = HOME) -> datetime:
+def resolve_shift_moment(
+    scenario: str | None,
+    demo_phase: str | None = None,
+    team: Team = HOME,
+    demo_date=None,
+) -> datetime:
     """Resolve the selected demo moment in the signed-in employee's time zone."""
-    return get_snapshot(demo_phase or scenario or "overlap", team)
+    return get_snapshot(demo_phase or scenario or "overlap", team, demo_date)
 
 
 def build_after_shift_interval(

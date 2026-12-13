@@ -31,7 +31,6 @@
     <div class="eyebrow">Choose a recipient before sending</div>
     <h2 id="factory-dialog-title">Who do you want to send this summary to?</h2>
     <p id="factory-dialog-description">Your {{ report_date.isoformat() }} completed tasks and Work handoff will go to the colleague you select below. Your overtime and personal history stay private.</p>
-    {% set countries = {'cluj': 'Romania', 'berlin': 'Germany', 'new_york': 'United States'} %}
     <form class="factory-send-form" id="factory-send-form" method="post" action="{{ url_for('handoff.send_factory', scenario=scenario) }}">
       <input type="hidden" name="report_date" value="{{ report_date.isoformat() }}">
       <label for="factory-recipient">Recipient · city and country</label>

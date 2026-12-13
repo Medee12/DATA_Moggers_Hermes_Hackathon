@@ -7,8 +7,21 @@
     <h1>Your shift</h1>
     <p class="intro">Clock in and out, track active minutes in simulated work apps, message windows, and browser tabs after shift end, and review private wrap-up reminders.</p>
   </div>
-  <span class="status-pill">{{ 'Not clocked in yet' if view.not_started else ('Clocked out at ' ~ view.clock_out_label if view.clocked_out and view.clock_out_label else ('Clocked out' if view.clocked_out else ('Clocked in since ' ~ view.clock_in_label if view.clock_in_label else 'Clocked in'))) }}</span>
+  <span class="status-pill">{{ 'Public holiday · ' ~ view.holiday_name if view.holiday_name else (view.off_reason if view.off_reason else ('Not clocked in yet' if view.not_started else ('Clocked out at ' ~ view.clock_out_label if view.clocked_out and view.clock_out_label else ('Clocked out' if view.clocked_out else ('Clocked in since ' ~ view.clock_in_label if view.clock_in_label else 'Clocked in'))))) }}</span>
 </header>
+
+{% if view.off_reason %}
+<section class="feature-preview" role="status" style="border-color: var(--ink); border-width: 2px;">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">{{ 'National public holiday' if view.holiday_name else 'Non-working day' }} · {{ g.team.city }}</div>
+      <h2>{{ view.off_reason }}</h2>
+    </div>
+    <span class="status-pill">Off duty</span>
+  </div>
+  <p>Your office is off today for <strong>{{ view.off_reason }}</strong>. Routine messages from working offices are held automatically until your next shift ({{ view.next_working_label }}), and team meetings cannot be booked on your calendar.</p>
+</section>
+{% endif %}
 
 {% if view.reminder_now %}
 <section class="feature-preview" role="status" aria-live="polite" style="border-color: var(--ink); border-width: 2px;">
@@ -29,7 +42,7 @@
       <div class="eyebrow">{{ view.now.strftime('%A, %d %B %Y') }}</div>
       <h2>Your shift</h2>
     </div>
-    <span class="tag">{% if view.now < start %}Before scheduled start{% elif view.now < end %}Within scheduled hours{% else %}After scheduled end{% endif %}</span>
+    <span class="tag">{% if view.holiday_name %}National holiday — Off duty{% elif view.off_reason %}{{ view.off_reason }} — Off duty{% elif view.now < start %}Before scheduled start{% elif view.now < end %}Within scheduled hours{% else %}After scheduled end{% endif %}</span>
   </div>
 
   <div class="feature-metrics">

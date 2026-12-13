@@ -169,11 +169,11 @@ class SharedDemoTests(unittest.TestCase):
             state["shift_clocked_out"] = True
         MessageStore(self.db_path).set_clocked_off("cluj", True)
         import_sample_calendar("maya_london", db_path=self.planner_path)
-        self.assertEqual(len(list_calendars(self.planner_path)), 4)
+        self.assertEqual(len(list_calendars(self.planner_path)), 9)
         response = self.client.post("/demo/reset", follow_redirects=True)
         self.assertIn("15:55", response.get_data(as_text=True))
         self.assertFalse(MessageStore(self.db_path).is_clocked_off("cluj"))
-        self.assertEqual(len(list_calendars(self.planner_path)), 3)
+        self.assertEqual(len(list_calendars(self.planner_path)), 8)
         with self.client.session_transaction() as state:
             self.assertEqual(state["account"], "cluj")
             self.assertEqual(state["demo_phase"], "planning")
@@ -181,6 +181,136 @@ class SharedDemoTests(unittest.TestCase):
             self.assertNotIn("shift_clocked_out", state)
         self.assertEqual(self.client.get("/messages").status_code, 200)
         self.assertEqual(self.client.get("/handoff").status_code, 200)
+
+    def test_romania_great_union_day_reflects_across_overview_shifts_planner_messages_handoff(self):
+        # 1. Ana (Cluj-Napoca) selects Romania national holiday (1 Dec 2026)
+        overview_ana = self.client.get("/?scenario=holiday_ro&select_time=1").get_data(as_text=True)
+        self.assertIn("Tuesday, 01 December 2026", overview_ana)
+        self.assertIn("Great Union Day (Romania)", overview_ana)
+        self.assertIn("Ana, Radu off for Great Union Day (Romania)", overview_ana)
+        self.assertIn("Wed 02 Dec at 09:00 EET", overview_ana)
+
+        # 2. Ana's Shift page reflects the public holiday
+        shift_ana = self.client.get("/shifts?scenario=holiday_ro").get_data(as_text=True)
+        self.assertIn("Public holiday · Great Union Day (Romania)", shift_ana)
+        self.assertIn("National holiday — Off duty", shift_ana)
+
+        # 3. Planner blocks all-8 meeting due to Romania holiday, then finds slots when excluding Ana & Radu
+        planner_all = self.client.get("/planner?scenario=holiday_ro").get_data(as_text=True)
+        self.assertIn("No slot available", planner_all)
+        self.assertIn("Great Union Day (Romania)", planner_all)
+        self.assertIn("Off on holiday:", planner_all)
+        self.assertIn("Find slots with working team (6)", planner_all)
+
+        planner_working = self.client.post(
+            "/planner/filter?scenario=holiday_ro",
+            data={
+                "scenario": "holiday_ro",
+                "calendars": ["berlin", "new_york", "dublin", "amsterdam", "sao_paulo", "toronto"],
+                "duration": "30",
+                "search_scope": "after_clock",
+            },
+            follow_redirects=True,
+        ).get_data(as_text=True)
+        self.assertIn("Recommended meeting", planner_working)
+        self.assertIn("15:00–15:30 CET", planner_working)
+        self.assertIn("09:00–09:30 EST", planner_working)
+
+        # 4. Switch to Luca (Berlin) — normal working day for Berlin & New York, holiday for Cluj-Napoca
+        self.client.post("/logout?scenario=holiday_ro")
+        self.client.post("/login?scenario=holiday_ro", data={"account": "berlin"})
+        shift_luca = self.client.get("/shifts?scenario=holiday_ro").get_data(as_text=True)
+        self.assertNotIn("National holiday — Off duty", shift_luca)
+        self.assertIn("Within scheduled hours", shift_luca)
+
+        # Messages: Luca -> Sam delivers immediately; Luca -> Ana or Radu is intercepted for Great Union Day
+        to_sam = self.client.post(
+            "/messages/api/send?scenario=holiday_ro",
+            json={"recipient": "new_york", "body": "Checking staging metrics with you today."},
+        ).get_json()
+        self.assertEqual(to_sam["action"], "delivered")
+
+        to_ana = self.client.post(
+            "/messages/api/send?scenario=holiday_ro",
+            json={"recipient": "cluj", "body": "Non-urgent PR feedback for tomorrow."},
+        ).get_json()
+        self.assertEqual(to_ana["action"], "ask_urgency")
+        self.assertIn("Great Union Day (Romania)", to_ana["pending"]["prompt_text"])
+        self.assertIn("Wed 02 Dec · 09:00 EET", to_ana["pending"]["prompt_text"])
+
+        to_radu = self.client.post(
+            "/messages/api/send?scenario=holiday_ro",
+            json={"recipient": "cluj_radu", "body": "CSS token review whenever you return.", "decision": "standard"},
+        ).get_json()
+        self.assertEqual(to_radu["action"], "held")
+
+        # 5. Handoff shows Dec 1 cross-office holiday coverage updates
+        self.client.post("/logout?scenario=holiday_ro")
+        self.client.post("/login?scenario=holiday_ro", data={"account": "cluj"})
+        handoff_dec1 = self.client.get("/handoff?scenario=holiday_ro").get_data(as_text=True)
+        self.assertIn("Berlin and Dublin are covering EU backend on-call", handoff_dec1)
+
+    def test_calendar_date_picker_us_thanksgiving_and_weekend_across_pages(self):
+        # 1. Pick Thursday, 26 Nov 2026 (US Thanksgiving): Sam (NY) off, Priya (Toronto) & EU working!
+        overview_tg = self.client.get("/?date=2026-11-26&scenario=overlap&select_time=1").get_data(as_text=True)
+        self.assertIn("Thursday, 26 November 2026", overview_tg)
+        self.assertIn("Thanksgiving Day (United States)", overview_tg)
+        self.assertIn("Sam off for Thanksgiving Day (United States)", overview_tg)
+
+        # Messages: Ana -> Priya (Toronto, EST) delivers immediately; Ana -> Sam (NY, EST) is held for Thanksgiving!
+        to_priya = self.client.post(
+            "/messages/api/send",
+            json={"recipient": "toronto", "body": "Checking North America alert coverage."},
+        ).get_json()
+        self.assertEqual(to_priya["action"], "delivered")
+
+        to_sam = self.client.post(
+            "/messages/api/send",
+            json={"recipient": "new_york", "body": "Capacity report ready for Friday."},
+        ).get_json()
+        self.assertEqual(to_sam["action"], "ask_urgency")
+        self.assertIn("Thanksgiving Day (United States)", to_sam["pending"]["prompt_text"])
+        self.assertIn("Fri 27 Nov · 09:00 EST", to_sam["pending"]["prompt_text"])
+
+        # Planner: blocked with Sam selected, open when excluding Sam; Handoff shows Nov 26 updates
+        planner_tg = self.client.get("/planner").get_data(as_text=True)
+        self.assertIn("No slot available", planner_tg)
+        self.assertIn("Thanksgiving Day (United States)", planner_tg)
+        self.assertIn("Black Friday load-test prep", planner_tg)
+
+        handoff_tg = self.client.get("/handoff").get_data(as_text=True)
+        self.assertIn("Toronto is covering North America SRE", handoff_tg)
+
+        # 2. Switch calendar date right inside Planner to Saturday, 12 Dec 2026 (Weekend)
+        planner_wknd = self.client.post(
+            "/planner/filter",
+            data={
+                "plan_date": "2026-12-12",
+                "calendars": ["cluj", "berlin", "new_york"],
+                "duration": "30",
+                "search_scope": "after_clock",
+            },
+            follow_redirects=True,
+        ).get_data(as_text=True)
+        self.assertIn("Saturday, 12 December 2026", planner_wknd)
+        self.assertIn("No slot available", planner_wknd)
+        self.assertIn("Weekend (Saturday)", planner_wknd)
+
+        # Overview, Shifts, and Messages all reflect Saturday weekend & skip to Monday 14 Dec!
+        overview_wknd = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Weekend · Off duty", overview_wknd)
+        self.assertIn("Mon 14 Dec at 09:00 EET", overview_wknd)
+
+        shift_wknd = self.client.get("/shifts").get_data(as_text=True)
+        self.assertIn("Weekend (Saturday)", shift_wknd)
+
+        to_luca_wknd = self.client.post(
+            "/messages/api/send",
+            json={"recipient": "berlin", "body": "Monday planning note."},
+        ).get_json()
+        self.assertEqual(to_luca_wknd["action"], "ask_urgency")
+        self.assertIn("Weekend (Saturday)", to_luca_wknd["pending"]["prompt_text"])
+        self.assertIn("Mon 14 Dec · 09:00 CET", to_luca_wknd["pending"]["prompt_text"])
 
 
 if __name__ == "__main__":

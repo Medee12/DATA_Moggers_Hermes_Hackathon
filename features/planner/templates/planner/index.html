@@ -111,7 +111,7 @@
   }
   .planner-slot-choice input[type="radio"] {
     margin: 0;
-    accent-color: var(--ink);
+    accent-color: #F3A739;
     cursor: pointer;
   }
   .planner-slot-badge {
@@ -196,17 +196,111 @@
   .planner-btn-secondary:hover { background: #eaeaea; color: var(--ink); }
   .planner-btn-small { min-height: 30px; padding: 3px 9px; font-size: .78rem; }
   .planner-events { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .planner-details {
+    margin-top: 12px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .planner-details summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 16px;
+    cursor: pointer;
+    font-weight: 620;
+    font-size: .94rem;
+    list-style: none;
+  }
+  .planner-details summary::-webkit-details-marker { display: none; }
+  .planner-details summary::after {
+    content: "+";
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .planner-details[open] summary {
+    border-bottom: 1px solid var(--rule);
+    background: var(--card);
+  }
+  .planner-details[open] summary::after { content: "−"; }
+  .planner-drawer-body { padding: 16px; background: var(--card); }
+  .planner-sample-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+    margin: 14px 0 18px;
+  }
+  .planner-sample-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .planner-sample-card strong { font-size: .96rem; }
+  .planner-sample-card p { font-size: .84rem; color: var(--muted); margin-top: 4px; }
+  .planner-file-drop {
+    padding: 14px 16px;
+    border: 1.5px dashed #b9bcc6;
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .planner-file-drop input[type="file"] {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 4px 0;
+    min-height: 0;
+  }
+  .planner-schedule-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .planner-cal-card {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .planner-cal-card.is-self { border-color: var(--ink); background: var(--card); }
+  .planner-cal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eceef1;
+  }
+  .planner-cal-person { display: flex; align-items: center; gap: 10px; }
   .planner-event-item {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
-    padding: 7px 9px;
-    border: 1px solid #e4e4e4;
-    border-radius: 7px;
+    padding: 8px 10px;
+    border: 1px solid #e6e8ec;
+    border-left: 3px solid var(--ink);
+    border-radius: 8px;
+    background: var(--card);
     font-size: .84rem;
   }
-  .planner-event-item.is-disabled { opacity: .6; border-style: dashed; }
+  .planner-event-item.kind-focus { border-left-color: var(--accent); }
+  .planner-event-item.kind-holiday,
+  .planner-event-item.kind-weekend {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .planner-event-item.is-disabled { opacity: .62; border-style: dashed; border-left-style: dashed; }
   .planner-event-desc {
     margin-top: 4px;
     color: var(--ink);
@@ -216,24 +310,175 @@
   }
   .planner-owner-tag {
     display: inline-block;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border: 1px solid var(--rule);
     border-radius: 100px;
     font-size: .72rem;
     font-weight: 600;
     color: var(--muted);
+    background: var(--card);
     white-space: nowrap;
   }
   .planner-owner-tag.is-self { border-color: var(--ink); color: var(--ink); }
-  .planner-details { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
-  .planner-details summary { cursor: pointer; font-weight: 600; font-size: .92rem; }
+
+  /* Empty-state callout when no slot fits */
+  .planner-empty-card {
+    margin-top: 18px;
+    padding: 20px 22px;
+    border: 1px solid rgba(212, 150, 26, .34);
+    border-left: 4px solid #F3A739;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #fffdf9 0%, #fbf7ef 100%);
+    display: grid;
+    gap: 16px;
+  }
+  .planner-empty-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 18px;
+  }
+  .planner-empty-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    max-width: 68ch;
+  }
+  .planner-empty-icon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(243, 167, 57, .42);
+    color: #8a5b00;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .planner-empty-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(212, 150, 26, .32);
+    color: #8a5b00;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .planner-empty-title {
+    margin-top: 6px;
+    font-size: 1.06rem;
+    font-weight: 680;
+    line-height: 1.3;
+    letter-spacing: -.012em;
+    color: var(--ink);
+  }
+  .planner-empty-reason {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .86);
+    border: 1px solid var(--rule);
+    font-size: .9rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .planner-empty-people {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .planner-empty-person {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px 3px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(212, 150, 26, .35);
+    color: var(--ink);
+    font-size: .82rem;
+    font-weight: 620;
+  }
+  .planner-empty-person-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #F3A739;
+    color: #261b14;
+    font-size: .68rem;
+    font-weight: 750;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .planner-empty-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-size: .84rem;
+    font-weight: 620;
+    white-space: nowrap;
+  }
+  .planner-empty-overlap {
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+    display: grid;
+    gap: 10px;
+  }
+  .planner-empty-overlap-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  .planner-overlap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 8px;
+  }
+  .planner-overlap-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .9);
+  }
+  .planner-overlap-city {
+    font-size: .76rem;
+    font-weight: 620;
+    color: var(--muted);
+  }
+  .planner-overlap-time {
+    font-size: .92rem;
+    font-weight: 680;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+  }
 </style>
 
 <header class="page-heading">
   <div>
     <div class="date-line">{{ demo_date }} · {{ result.calendars|length }} selected calendar{{ '' if result.calendars|length == 1 else 's' }}</div>
     <h1>Golden hour planner</h1>
-    <p class="intro">Find open {{ result.duration_minutes }}-minute slots across local shifts, focus blocks, holidays, and uploaded calendars stored in a local SQLite mock database.</p>
+    <p class="intro">Find open {{ result.duration_minutes }}-minute slots across local shifts, focus blocks, holidays, and teammate calendars.</p>
   </div>
 </header>
 
@@ -243,7 +488,9 @@
 
 <div class="overview-grid">
   <section class="hero-card" aria-labelledby="planner-slot-heading">
-    <img class="sun-large" src="{{ url_for('static', filename='sun.svg') }}" alt="">
+    {% set logo_id = 'hero-planner' %}
+    {% set logo_class = 'sun-large' %}
+    {% include '_logo_svg.html' %}
     <div class="eyebrow" id="hero-slot-eyebrow">First {{ result.duration_minutes }}-minute slot · {{ active_team.city }}</div>
     <h2 id="planner-slot-heading">
       {% if result.has_slot %}Recommended meeting{% else %}No slot available{% endif %}
@@ -301,51 +548,79 @@
     <span class="tag">{{ 'Focus block applied' if result.focus_enabled else 'No focus block' }} · {{ result.duration_minutes }} min</span>
   </div>
 
-  <form class="planner-filter-bar" method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
-    <input type="hidden" name="scenario" value="{{ scenario }}">
-    <div class="planner-filter-group is-participants">
-      <div class="planner-filter-head">
-        <span>Participants (from SQLite DB)</span>
-        <span class="planner-count-pill" id="participant-count">{{ selected_keys|length }} selected</span>
-      </div>
-      <input
-        id="participant-search"
-        class="planner-search-input"
-        type="search"
-        placeholder="Search people by name or city…"
-        autocomplete="off"
-        aria-label="Search participants"
-      >
-      <div class="planner-checks" id="participant-list">
-        {% for cal in all_calendars %}
-          <label
-            class="planner-check"
-            data-search="{{ (cal.name ~ ' ' ~ cal.city ~ ' ' ~ cal.timezone)|lower }}"
+  <div class="cal-layout">
+    {% set cal_widget_id = 'planner-calendar' %}
+    {% set cal_target_url = url_for('planner.index') %}
+    {% set cal_selected_iso = demo_iso_date %}
+    {% include '_calendar_widget.html' %}
+
+    <div>
+      <form class="planner-filter-bar" method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
+        <input type="hidden" name="scenario" value="{{ scenario }}">
+        <div class="planner-filter-group is-participants">
+          <div class="planner-filter-head">
+            <span>Participants</span>
+            <span class="planner-count-pill" id="participant-count">{{ selected_keys|length }} selected</span>
+          </div>
+          <input
+            id="participant-search"
+            class="planner-search-input"
+            type="search"
+            placeholder="Search people by name or city…"
+            autocomplete="off"
+            aria-label="Search participants"
           >
-            <input type="checkbox" name="calendars" value="{{ cal.person_key }}" {% if cal.person_key in selected_keys %}checked{% endif %}>
-            <span>{{ cal.name }} · {{ cal.city }}</span>
-          </label>
+          <div class="planner-checks" id="participant-list">
+            {% for cal in all_calendars %}
+              <label
+                class="planner-check"
+                data-search="{{ (cal.name ~ ' ' ~ cal.city ~ ' ' ~ cal.timezone)|lower }}"
+              >
+                <input type="checkbox" name="calendars" value="{{ cal.person_key }}" {% if cal.person_key in selected_keys %}checked{% endif %}>
+                <span>{{ cal.name }} · {{ cal.city }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <p id="participant-search-empty" class="meta-line" style="font-size:.82rem;" hidden>No participants match your search.</p>
+        </div>
+        <div class="planner-filter-group">
+          <label for="planner-date">Selected date</label>
+          <input
+            id="planner-date"
+            type="date"
+            name="plan_date"
+            value="{{ demo_iso_date }}"
+            style="min-height:40px;padding:7px 10px;border:1px solid #c7c9cf;border-radius:9px;background:var(--card);color:var(--ink);"
+          >
+        </div>
+        <div class="planner-filter-group">
+          <label for="planner-duration">Duration</label>
+          <select id="planner-duration" name="duration">
+            {% for mins in allowed_durations %}
+              <option value="{{ mins }}" {% if mins == result.duration_minutes %}selected{% endif %}>{{ mins }} min</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="planner-filter-group">
+          <label for="planner-scope">Window</label>
+          <select id="planner-scope" name="search_scope">
+            <option value="after_clock" {% if not result.search_full_day %}selected{% endif %}>After {{ search_clock }}</option>
+            <option value="full_day" {% if result.search_full_day %}selected{% endif %}>Full workday</option>
+          </select>
+        </div>
+        <button type="submit">Find slots</button>
+      </form>
+
+      <div class="date-presets" aria-label="Quick planner dates" style="margin-top:-6px;margin-bottom:0;">
+        <span class="eyebrow">Quick dates</span>
+        {% for preset in demo_date_presets %}
+          <a class="date-preset {% if preset.date == demo_iso_date %}active{% endif %}"
+             href="{{ url_for('planner.index', date=preset.date, scenario='overlap') }}"
+             {% if preset.date == demo_iso_date %}aria-current="true"{% endif %}>{{ preset.label }}</a>
         {% endfor %}
       </div>
-      <p id="participant-search-empty" class="meta-line" style="font-size:.82rem;" hidden>No participants match your search.</p>
     </div>
-    <div class="planner-filter-group">
-      <label for="planner-duration">Duration</label>
-      <select id="planner-duration" name="duration">
-        {% for mins in allowed_durations %}
-          <option value="{{ mins }}" {% if mins == result.duration_minutes %}selected{% endif %}>{{ mins }} min</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="planner-filter-group">
-      <label for="planner-scope">Window</label>
-      <select id="planner-scope" name="search_scope">
-        <option value="after_clock" {% if not result.search_full_day %}selected{% endif %}>After {{ search_clock }}</option>
-        <option value="full_day" {% if result.search_full_day %}selected{% endif %}>Full workday</option>
-      </select>
-    </div>
-    <button type="submit">Find slots</button>
-  </form>
+  </div>
 
   {% if result.has_slot %}
     <div class="feature-metrics" id="planner-local-metrics">
@@ -438,218 +713,346 @@
       </div>
     </form>
   {% else %}
-    <p><strong>No {{ result.duration_minutes }}-minute slot fits in the remaining shared working window.</strong></p>
-    <p class="meta-line">
-      {% set holiday_people = [] %}
-      {% for summary in result.day_summaries %}{% if summary.has_holiday %}{% set _ = holiday_people.append(summary.profile.name) %}{% endif %}{% endfor %}
-      {% if holiday_people %}
-        Blocked by a national holiday on {{ holiday_people|join(', ') }}’s calendar.
+    {% set ns = namespace(holiday_people=[], weekend_people=[], working_keys=[], overlap_seen=[], unique_overlaps=[]) %}
+    {% for summary in result.day_summaries %}
+      {% if summary.has_holiday %}
+        {% set ns.holiday_people = ns.holiday_people + [summary.profile] %}
+      {% elif summary.has_weekend %}
+        {% set ns.weekend_people = ns.weekend_people + [summary.profile] %}
       {% else %}
-        Searching {% if result.search_full_day %}the full workday{% else %}from {{ search_clock }}{% endif %} leaves no conflict-free {{ result.duration_minutes }}-minute gap across the selected calendars.
+        {% set ns.working_keys = ns.working_keys + [summary.profile.person_key] %}
       {% endif %}
-      {% if result.shared_local_ranges %}
-        Daily shift overlap is
-        {% for item in result.shared_local_ranges %}
-          {{ item.city }} {{ item.labeled_range }}{% if not loop.last %}, {% endif %}
-        {% endfor %}.
+    {% endfor %}
+    {% if result.shared_local_ranges %}
+      {% for item in result.shared_local_ranges %}
+        {% set overlap_key = item.city ~ '|' ~ item.labeled_range %}
+        {% if overlap_key not in ns.overlap_seen %}
+          {% set ns.overlap_seen = ns.overlap_seen + [overlap_key] %}
+          {% set ns.unique_overlaps = ns.unique_overlaps + [item] %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+
+    <div class="planner-empty-card" role="status">
+      <div class="planner-empty-top">
+        <div class="planner-empty-head">
+          <span class="planner-empty-icon" aria-hidden="true">
+            {% if ns.holiday_people or ns.weekend_people %}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <line x1="9" y1="16" x2="15" y2="16"></line>
+              </svg>
+            {% else %}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15.5 14"></polyline>
+              </svg>
+            {% endif %}
+          </span>
+          <div>
+            <span class="planner-empty-badge">
+              {% if ns.holiday_people %}
+                Holiday on selected date
+              {% elif ns.weekend_people %}
+                Weekend · No shifts
+              {% else %}
+                No open overlap
+              {% endif %}
+            </span>
+            <h3 class="planner-empty-title">No {{ result.duration_minutes }}-minute slot fits in the remaining shared working window.</h3>
+          </div>
+        </div>
+
+        {% if ns.holiday_people and ns.working_keys %}
+          <form method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
+            <input type="hidden" name="scenario" value="{{ scenario }}">
+            <input type="hidden" name="plan_date" value="{{ demo_iso_date }}">
+            <input type="hidden" name="duration" value="{{ result.duration_minutes }}">
+            <input type="hidden" name="search_scope" value="{{ 'full_day' if result.search_full_day else 'after_clock' }}">
+            {% for key in ns.working_keys %}
+              <input type="hidden" name="calendars" value="{{ key }}">
+            {% endfor %}
+            <button type="submit" class="planner-empty-cta">Find slots with working team ({{ ns.working_keys|length }})</button>
+          </form>
+        {% elif not ns.holiday_people and not ns.weekend_people and not result.search_full_day %}
+          <form method="post" action="{{ url_for('planner.update_filter', scenario=scenario) }}">
+            <input type="hidden" name="scenario" value="{{ scenario }}">
+            <input type="hidden" name="plan_date" value="{{ demo_iso_date }}">
+            <input type="hidden" name="duration" value="{{ result.duration_minutes }}">
+            <input type="hidden" name="search_scope" value="full_day">
+            {% for cal in result.calendars %}
+              <input type="hidden" name="calendars" value="{{ cal.person_key }}">
+            {% endfor %}
+            <button type="submit" class="planner-empty-cta">Search full workday</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="planner-empty-reason">
+        {% if ns.holiday_people %}
+          <span><strong>Off on holiday:</strong></span>
+          <span class="planner-empty-people">
+            {% for person in ns.holiday_people %}
+              <span class="planner-empty-person">
+                <span class="planner-empty-person-dot" aria-hidden="true">{{ person.name[0] }}</span>
+                {{ person.name }}
+              </span>
+            {% endfor %}
+          </span>
+          <span>Uncheck them above or use the button to find slots for the remaining working teammates.</span>
+        {% elif ns.weekend_people %}
+          <span><strong>{{ demo_date }}</strong> falls on a weekend, so no team shifts are scheduled. Pick a weekday on the calendar above to find open meeting slots.</span>
+        {% else %}
+          <span>Searching {% if result.search_full_day %}the full workday{% else %}from <strong>{{ search_clock }}</strong>{% endif %} leaves no conflict-free {{ result.duration_minutes }}-minute gap across all {{ result.calendars|length }} selected calendars.</span>
+        {% endif %}
+      </div>
+
+      {% if ns.unique_overlaps %}
+        <div class="planner-empty-overlap">
+          <div class="planner-empty-overlap-head">
+            <span class="eyebrow">Daily shift overlap by city</span>
+            <span class="meta-line" style="font-size:.8rem;">Standard shared window across {{ ns.unique_overlaps|length }} {{ 'city' if ns.unique_overlaps|length == 1 else 'cities' }}</span>
+          </div>
+          <div class="planner-overlap-grid">
+            {% for item in ns.unique_overlaps %}
+              <div class="planner-overlap-chip">
+                <span class="planner-overlap-city">{{ item.city }}</span>
+                <strong class="planner-overlap-time">{{ item.labeled_range }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
       {% endif %}
-    </p>
+    </div>
   {% endif %}
+</section>
+
+<section class="feature-preview" aria-labelledby="schedules-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Daily availability · {{ demo_date }}</div>
+      <h2 id="schedules-heading">Team schedules ({{ result.day_summaries|length }})</h2>
+    </div>
+    <form method="post" action="{{ url_for('planner.reset_calendars', scenario=scenario) }}">
+      <input type="hidden" name="scenario" value="{{ scenario }}">
+      <button type="submit" class="btn-ghost">Reset calendars</button>
+    </form>
+  </div>
+  <p class="meta-line">See each selected teammate’s shift, meetings, focus time, and public holidays on this date. You can only cancel events on your own calendar.</p>
+
+  <div class="planner-schedule-grid">
+    {% for summary in result.day_summaries %}
+      {% set is_own_calendar = (summary.profile.person_key == active_team.key) %}
+      <article class="planner-cal-card {% if is_own_calendar %}is-self{% endif %}">
+        <div class="planner-cal-head">
+          <div class="planner-cal-person">
+            <span class="avatar-dot" aria-hidden="true">{{ summary.profile.name[0] }}</span>
+            <div>
+              <div><strong>{{ summary.profile.name }} · {{ summary.profile.city }}</strong></div>
+              <div class="meta-line" style="font-size:.8rem;">{{ summary.shift_label }} · {{ summary.active_event_count }} busy block{{ '' if summary.active_event_count == 1 else 's' }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            {% if is_own_calendar %}
+              <span class="planner-owner-tag is-self">Your calendar</span>
+            {% else %}
+              <span class="planner-owner-tag">Read-only</span>
+            {% endif %}
+            {% if not summary.profile.is_default %}
+              <form method="post" action="{{ url_for('planner.remove_calendar', person_key=summary.profile.person_key, scenario=scenario) }}">
+                <input type="hidden" name="scenario" value="{{ scenario }}">
+                <button type="submit" class="planner-btn-secondary planner-btn-small">Remove</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if summary.events %}
+          <ul class="planner-events">
+            {% for ev in summary.events %}
+              <li class="planner-event-item kind-{{ ev.kind }} {% if not ev.enabled %}is-disabled{% endif %}">
+                <div>
+                  <strong>{{ ev.title }}</strong>
+                  <div class="meta-line" style="font-size:.78rem;">
+                    {{ ev.time_label }} · {{ ev.kind }}
+                    {% if ev.created_by and ev.created_by in calendar_names %}· by {{ calendar_names[ev.created_by] }}{% endif %}
+                    {% if not ev.enabled %}
+                      {% if ev.is_ana_focus %}(off · enable Focus card above){% else %}(off){% endif %}
+                    {% endif %}
+                  </div>
+                  {% if ev.description %}
+                    <p class="planner-event-desc">{{ ev.description }}</p>
+                  {% endif %}
+                </div>
+                {% if is_own_calendar and ev.id != 0 %}
+                  {% if ev.is_ana_focus %}
+                    <form method="post" action="{{ url_for('planner.toggle_focus', scenario=scenario) }}">
+                      <input type="hidden" name="scenario" value="{{ scenario }}">
+                      <input type="hidden" name="focus_enabled" value="{{ '0' if ev.enabled else '1' }}">
+                      <button type="submit" class="planner-btn-secondary planner-btn-small">
+                        {{ 'Turn off' if ev.enabled else 'Turn on' }}
+                      </button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{{ url_for('planner.remove_event', event_id=ev.id, scenario=scenario) }}">
+                      <input type="hidden" name="scenario" value="{{ scenario }}">
+                      <button
+                        type="submit"
+                        class="planner-btn-secondary planner-btn-small"
+                        aria-label="Cancel {{ ev.title }}"
+                        title="{% if ev.meeting_group_id and ev.created_by == active_team.key %}Cancel meeting for all attendees{% else %}Remove from your calendar{% endif %}"
+                      >×</button>
+                    </form>
+                  {% endif %}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="meta-line" style="margin-top:10px;font-size:.85rem;">No busy events on this workday.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
 </section>
 
 <section class="feature-preview" aria-labelledby="upload-heading">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">Mock SQLite calendar database · No external API permissions required</div>
-      <h2 id="upload-heading">Upload calendars &amp; inspect busy schedules</h2>
+      <div class="eyebrow">External calendars &amp; events</div>
+      <h2 id="upload-heading">Add a guest calendar or busy block</h2>
     </div>
-    <form method="post" action="{{ url_for('planner.reset_calendars', scenario=scenario) }}">
-      <input type="hidden" name="scenario" value="{{ scenario }}">
-      <button type="submit" class="planner-btn-secondary">Reset mock calendars</button>
-    </form>
   </div>
+  <p class="meta-line">Test how an external teammate’s schedule affects open slots, import an <code>.ics</code> / <code>.json</code> file, or add a single busy block.</p>
 
-  <p class="meta-line">Upload one or more <code>.ics</code> (iCalendar) or <code>.json</code> calendar files into the local SQLite mock database, or load a ready-made sample calendar below to see slots recompute live.</p>
-
-  <div class="planner-actions" aria-label="Load sample calendars">
+  <div class="planner-sample-grid" aria-label="Try a guest calendar">
     {% for sample in sample_catalog %}
-      <form method="post" action="{{ url_for('planner.load_sample', scenario=scenario) }}">
-        <input type="hidden" name="scenario" value="{{ scenario }}">
-        <input type="hidden" name="sample_id" value="{{ sample.id }}">
-        <button type="submit" class="planner-btn-secondary">+ {{ sample.label }}</button>
-      </form>
+      <div class="planner-sample-card">
+        <div>
+          <div class="eyebrow">{{ sample.city }} · {{ 'iCalendar (.ics)' if sample.filename.endswith('.ics') else 'JSON (.json)' }}</div>
+          <strong>{{ sample.name }} · {{ sample.city }}</strong>
+          <p>
+            {% if sample.id == 'maya_london' %}
+              Blocks the 16:00 Cluj slot and shifts the team meeting 30 minutes later.
+            {% elif sample.id == 'elena_madrid' %}
+              Splits the shared hour in the middle, leaving two 15-minute openings.
+            {% else %}
+              Adds an all-day National Holiday that blocks meetings for the day.
+            {% endif %}
+          </p>
+        </div>
+        <form method="post" action="{{ url_for('planner.load_sample', scenario=scenario) }}">
+          <input type="hidden" name="scenario" value="{{ scenario }}">
+          <input type="hidden" name="sample_id" value="{{ sample.id }}">
+          <button type="submit" class="btn-ghost" style="width:100%;">+ Add {{ sample.name }}’s calendar</button>
+        </form>
+      </div>
     {% endfor %}
   </div>
 
-  <form method="post" action="{{ url_for('planner.upload_calendar', scenario=scenario) }}" enctype="multipart/form-data">
-    <input type="hidden" name="scenario" value="{{ scenario }}">
-    <div class="planner-form-grid">
-      <div class="planner-field">
-        <label for="calendar-files">Calendar file(s) (.ics or .json)</label>
-        <input id="calendar-files" type="file" name="calendar_files" accept=".ics,.json" multiple required>
-      </div>
-      <div class="planner-field">
-        <label for="cal-target">Import into</label>
-        <select id="cal-target" name="target_person_key">
-          <option value="">New employee calendar</option>
-          {% for cal in all_calendars %}
-            <option value="{{ cal.person_key }}">Merge into {{ cal.name }} ({{ cal.city }})</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="planner-field">
-        <label for="cal-name">Name (optional, auto-read)</label>
-        <input id="cal-name" type="text" name="name" placeholder="e.g. Maya">
-      </div>
-      <div class="planner-field">
-        <label for="cal-city">City (optional, auto-read)</label>
-        <input id="cal-city" type="text" name="city" placeholder="e.g. London">
-      </div>
-      <div class="planner-field">
-        <label for="cal-tz">Time zone (if not in file)</label>
-        <select id="cal-tz" name="timezone">
-          <option value="">Auto-detect from file</option>
-          {% for tz_key, tz_label in common_timezones %}
-            <option value="{{ tz_key }}">{{ tz_label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="planner-field">
-        <label for="cal-shift-start">Shift start / end (hour)</label>
-        <div style="display:flex;gap:6px;">
-          <input id="cal-shift-start" type="number" name="shift_start_hour" min="0" max="23" value="9" aria-label="Shift start hour" style="width:50%;">
-          <input type="number" name="shift_end_hour" min="1" max="24" value="17" aria-label="Shift end hour" style="width:50%;">
-        </div>
-      </div>
-    </div>
-    <div class="planner-actions">
-      <button type="submit">Upload calendar(s) to mock DB</button>
-    </div>
-  </form>
-
   <details class="planner-details">
-    <summary>Add a single busy event, focus block, or holiday directly</summary>
-    <form method="post" action="{{ url_for('planner.add_event', scenario=scenario) }}">
-      <input type="hidden" name="scenario" value="{{ scenario }}">
-      <div class="planner-form-grid">
-        <div class="planner-field">
-          <label for="ev-person">Calendar</label>
-          <select id="ev-person" name="person_key">
-            {% for cal in all_calendars %}
-              <option value="{{ cal.person_key }}" {% if cal.person_key == active_team.key %}selected{% endif %}>{{ cal.name }} · {{ cal.city }}</option>
-            {% endfor %}
-          </select>
+    <summary>Import a calendar file (.ics or .json)</summary>
+    <div class="planner-drawer-body">
+      <form method="post" action="{{ url_for('planner.upload_calendar', scenario=scenario) }}" enctype="multipart/form-data">
+        <input type="hidden" name="scenario" value="{{ scenario }}">
+        <div class="planner-file-drop">
+          <label for="calendar-files" style="display:block;font-size:.82rem;font-weight:650;color:var(--muted);margin-bottom:4px;">Select one or more .ics or .json files</label>
+          <input id="calendar-files" type="file" name="calendar_files" accept=".ics,.json" multiple required>
         </div>
-        <div class="planner-field">
-          <label for="ev-title">Title</label>
-          <input id="ev-title" type="text" name="title" placeholder="e.g. Architecture sync" required>
-        </div>
-        <div class="planner-field">
-          <label for="ev-kind">Type</label>
-          <select id="ev-kind" name="kind">
-            <option value="meeting">Meeting</option>
-            <option value="focus">Focus block</option>
-            <option value="holiday">National holiday (all day)</option>
-          </select>
-        </div>
-        <div class="planner-field">
-          <label for="ev-date">Local date</label>
-          <input id="ev-date" type="date" name="event_date" value="{{ demo_iso_date }}">
-        </div>
-        <div class="planner-field">
-          <label for="ev-start">Start (local)</label>
-          <input id="ev-start" type="time" name="start_time" value="16:00">
-        </div>
-        <div class="planner-field">
-          <label for="ev-end">End (local)</label>
-          <input id="ev-end" type="time" name="end_time" value="16:30">
-        </div>
-        <div class="planner-field" style="grid-column:1 / -1;">
-          <label for="ev-desc">Description (optional)</label>
-          <input id="ev-desc" type="text" name="description" maxlength="400" placeholder="Optional details or agenda">
-        </div>
-      </div>
-      <div class="planner-actions">
-        <button type="submit">Add event to calendar</button>
-      </div>
-    </form>
-  </details>
-
-  <div style="margin-top:20px;">
-    <div class="eyebrow">Selected calendars in SQLite ({{ result.day_summaries|length }})</div>
-    <div class="feature-metrics">
-      {% for summary in result.day_summaries %}
-        {% set is_own_calendar = (summary.profile.person_key == active_team.key) %}
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <div>
-              <div class="eyebrow">{{ summary.profile.name }} · {{ summary.profile.city }}</div>
-              <strong>{{ summary.shift_label }}</strong>
-              <p class="meta-line">Source: {{ summary.profile.source }} · {{ summary.active_event_count }} busy block{{ '' if summary.active_event_count == 1 else 's' }}</p>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              {% if is_own_calendar %}
-                <span class="planner-owner-tag is-self">Your calendar</span>
-              {% else %}
-                <span class="planner-owner-tag">Read-only</span>
-              {% endif %}
-              {% if not summary.profile.is_default %}
-                <form method="post" action="{{ url_for('planner.remove_calendar', person_key=summary.profile.person_key, scenario=scenario) }}">
-                  <input type="hidden" name="scenario" value="{{ scenario }}">
-                  <button type="submit" class="planner-btn-secondary planner-btn-small">Remove</button>
-                </form>
-              {% endif %}
+        <div class="planner-form-grid" style="grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));">
+          <div class="planner-field">
+            <label for="cal-target">Import destination</label>
+            <select id="cal-target" name="target_person_key">
+              <option value="">Create new teammate calendar</option>
+              {% for cal in all_calendars %}
+                <option value="{{ cal.person_key }}">Merge into {{ cal.name }} ({{ cal.city }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="planner-field">
+            <label for="cal-tz">Time zone (if missing in file)</label>
+            <select id="cal-tz" name="timezone">
+              <option value="">Auto-detect from file</option>
+              {% for tz_key, tz_label in common_timezones %}
+                <option value="{{ tz_key }}">{{ tz_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="planner-field">
+            <label for="cal-name">Name (optional)</label>
+            <input id="cal-name" type="text" name="name" placeholder="Auto-detected from file">
+          </div>
+          <div class="planner-field">
+            <label for="cal-city">City (optional)</label>
+            <input id="cal-city" type="text" name="city" placeholder="Auto-detected from file">
+          </div>
+          <div class="planner-field">
+            <label for="cal-shift-start">Working hours (start – end)</label>
+            <div style="display:flex;gap:8px;">
+              <input id="cal-shift-start" type="number" name="shift_start_hour" min="0" max="23" value="9" aria-label="Shift start hour" style="width:50%;">
+              <input type="number" name="shift_end_hour" min="1" max="24" value="17" aria-label="Shift end hour" style="width:50%;">
             </div>
           </div>
-
-          {% if summary.events %}
-            <ul class="planner-events">
-              {% for ev in summary.events %}
-                <li class="planner-event-item {% if not ev.enabled %}is-disabled{% endif %}">
-                  <div>
-                    <strong>{{ ev.title }}</strong>
-                    <div class="meta-line">
-                      {{ ev.time_label }} · {{ ev.kind }}
-                      {% if ev.created_by and ev.created_by in calendar_names %}· by {{ calendar_names[ev.created_by] }}{% endif %}
-                      {% if not ev.enabled %}
-                        {% if ev.is_ana_focus %}(off · enable Focus card above){% else %}(off){% endif %}
-                      {% endif %}
-                    </div>
-                    {% if ev.description %}
-                      <p class="planner-event-desc">{{ ev.description }}</p>
-                    {% endif %}
-                  </div>
-                  {% if is_own_calendar %}
-                    {% if ev.is_ana_focus %}
-                      <form method="post" action="{{ url_for('planner.toggle_focus', scenario=scenario) }}">
-                        <input type="hidden" name="scenario" value="{{ scenario }}">
-                        <input type="hidden" name="focus_enabled" value="{{ '0' if ev.enabled else '1' }}">
-                        <button type="submit" class="planner-btn-secondary planner-btn-small">
-                          {{ 'Turn off' if ev.enabled else 'Turn on' }}
-                        </button>
-                      </form>
-                    {% else %}
-                      <form method="post" action="{{ url_for('planner.remove_event', event_id=ev.id, scenario=scenario) }}">
-                        <input type="hidden" name="scenario" value="{{ scenario }}">
-                        <button
-                          type="submit"
-                          class="planner-btn-secondary planner-btn-small"
-                          aria-label="Cancel {{ ev.title }}"
-                          title="{% if ev.meeting_group_id and ev.created_by == active_team.key %}Cancel meeting for all attendees{% else %}Remove from your calendar{% endif %}"
-                        >×</button>
-                      </form>
-                    {% endif %}
-                  {% endif %}
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="meta-line" style="margin-top:10px;">No busy events on this workday.</p>
-          {% endif %}
         </div>
-      {% endfor %}
+        <div class="planner-actions">
+          <button type="submit">Import calendar</button>
+        </div>
+      </form>
     </div>
-  </div>
+  </details>
+
+  <details class="planner-details">
+    <summary>Add a single meeting, focus block, or holiday</summary>
+    <div class="planner-drawer-body">
+      <form method="post" action="{{ url_for('planner.add_event', scenario=scenario) }}">
+        <input type="hidden" name="scenario" value="{{ scenario }}">
+        <div class="planner-form-grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));">
+          <div class="planner-field">
+            <label for="ev-person">Calendar</label>
+            <select id="ev-person" name="person_key">
+              {% for cal in all_calendars %}
+                <option value="{{ cal.person_key }}" {% if cal.person_key == active_team.key %}selected{% endif %}>{{ cal.name }} · {{ cal.city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="planner-field">
+            <label for="ev-title">Title</label>
+            <input id="ev-title" type="text" name="title" placeholder="e.g. Architecture sync" required>
+          </div>
+          <div class="planner-field">
+            <label for="ev-kind">Type</label>
+            <select id="ev-kind" name="kind">
+              <option value="meeting">Meeting</option>
+              <option value="focus">Focus block</option>
+              <option value="holiday">National holiday (all day)</option>
+            </select>
+          </div>
+          <div class="planner-field">
+            <label for="ev-date">Local date</label>
+            <input id="ev-date" type="date" name="event_date" value="{{ demo_iso_date }}">
+          </div>
+          <div class="planner-field">
+            <label for="ev-start">Start (local)</label>
+            <input id="ev-start" type="time" name="start_time" value="16:00">
+          </div>
+          <div class="planner-field">
+            <label for="ev-end">End (local)</label>
+            <input id="ev-end" type="time" name="end_time" value="16:30">
+          </div>
+          <div class="planner-field" style="grid-column:1 / -1;">
+            <label for="ev-desc">Description (optional)</label>
+            <input id="ev-desc" type="text" name="description" maxlength="400" placeholder="Optional details or agenda">
+          </div>
+        </div>
+        <div class="planner-actions">
+          <button type="submit">Add event to calendar</button>
+        </div>
+      </form>
+    </div>
+  </details>
 </section>
 
 <script id="planner-slots-data" type="application/json">{{ slot_options_payload|tojson }}</script>

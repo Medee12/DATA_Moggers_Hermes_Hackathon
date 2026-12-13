@@ -1,13 +1,427 @@
 {% extends "base.html" %}
 {% block title %}Handoff and report{% endblock %}
 {% block content %}
+<style>
+  .report-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .chart-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 20px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .chart-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .chart-card h3 { font-size: 1rem; margin-top: 3px; letter-spacing: -.02em; }
+  .delta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid rgba(212, 150, 26, .45);
+    color: var(--accent-ink);
+    font-size: .76rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pace-svg { width: 100%; height: auto; max-height: 175px; display: block; }
+  .hourly-bars {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    align-items: end;
+    gap: 8px;
+    height: 136px;
+    padding: 12px 6px 4px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .hourly-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    height: 100%;
+  }
+  .hourly-val {
+    font-size: .74rem;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-height: 16px;
+  }
+  .hourly-col.is-peak .hourly-val { color: var(--accent-ink); }
+  .hourly-track {
+    width: 100%;
+    max-width: 28px;
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    border-radius: 8px;
+    background: #eceef1;
+    overflow: hidden;
+  }
+  .hourly-fill {
+    width: 100%;
+    border-radius: 8px 8px 3px 3px;
+    background: #8a909e;
+    transition: height .25s ease;
+  }
+  .hourly-col.is-peak .hourly-fill {
+    background: linear-gradient(180deg, var(--accent) 0%, #261b14 100%);
+  }
+  .hourly-axis {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 8px;
+    padding-inline: 6px;
+    text-align: center;
+    font-size: .72rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .hourly-axis .is-peak { color: var(--ink); font-weight: 700; }
+
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-block: auto;
+  }
+  .donut-svg { width: 118px; height: 118px; flex: 0 0 auto; }
+  .donut-legend { display: grid; gap: 9px; flex: 1 1 130px; font-size: .85rem; }
+  .donut-legend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--card);
+    border: 1px solid var(--rule);
+  }
+  .swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 7px;
+  }
+  .swatch.is-held { background: var(--ink); }
+  .swatch.is-urgent { background: var(--accent); }
+
+  .overtime-meter {
+    margin-top: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #e5e7ec;
+    overflow: hidden;
+  }
+  .overtime-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--ink) 0%, var(--accent) 100%);
+  }
+
+  .completed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 10px;
+    margin-top: 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .completed-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--card);
+    font-size: .9rem;
+  }
+  .check-badge {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #F3A739;
+    color: var(--ink);
+    font-size: .76rem;
+    font-weight: 800;
+    margin-top: 1px;
+  }
+  .time-chip {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    color: var(--muted);
+    font-size: .73rem;
+    font-weight: 600;
+  }
+
+  /* Handoff readiness bar & visual timeline */
+  .handoff-progress-box {
+    display: grid;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+    margin-bottom: 18px;
+  }
+  .handoff-progress-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .88rem;
+  }
+  .handoff-bar-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #e5e7ec;
+    overflow: hidden;
+  }
+  .handoff-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--ink) 0%, var(--accent) 100%);
+  }
+  .office-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .office-chip {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    font-size: .75rem;
+    color: var(--muted);
+    font-weight: 560;
+  }
+
+  .handoff-timeline {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    padding-left: 24px;
+  }
+  .handoff-timeline::before {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 14px;
+    bottom: 14px;
+    width: 2px;
+    background: var(--rule);
+  }
+  .handoff-card {
+    position: relative;
+    padding: 18px 20px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .handoff-card:hover { border-color: #b7bac2; box-shadow: var(--shadow-md); }
+  .handoff-card.is-ack { background: var(--surface); }
+  .handoff-dot {
+    position: absolute;
+    left: -24px;
+    top: 22px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--card);
+  }
+  .handoff-card.is-ack .handoff-dot {
+    border-color: var(--ink);
+    background: var(--ink);
+  }
+  .handoff-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+  .handoff-author { display: inline-flex; align-items: center; gap: 9px; }
+  .handoff-action-box {
+    margin-top: 12px;
+    padding: 10px 13px;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 9px 9px 0;
+    background: var(--accent-soft);
+    font-size: .92rem;
+  }
+  .handoff-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .ack-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* Send handoff & share report composer */
+  .handoff-notice {
+    margin-bottom: 18px;
+    padding: 13px 16px;
+    border: 1px solid var(--ink);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+    font-size: .92rem;
+  }
+  .handoff-notice.is-error { border-style: dashed; }
+  .share-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .share-search {
+    flex: 1 1 240px;
+    min-height: 38px;
+    padding: 7px 11px;
+    border: 1px solid #c7c9cf;
+    border-radius: 9px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .share-quick-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .recipient-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .recipient-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 13px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color .14s ease, background-color .14s ease, box-shadow .14s ease;
+  }
+  .recipient-card[hidden] { display: none; }
+  .recipient-card:hover { border-color: #9ea3af; background: var(--card); }
+  .recipient-card:has(input:checked) {
+    border-color: var(--ink);
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
+  }
+  .recipient-card input[type="checkbox"] {
+    margin-top: 3px;
+    accent-color: #F3A739;
+    cursor: pointer;
+  }
+  .recipient-meta { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+  .recipient-status {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 650;
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink);
+  }
+  .recipient-status.is-off {
+    background: var(--accent-soft);
+    border-color: rgba(212, 150, 26, .45);
+    color: var(--accent-ink);
+  }
+  .share-fields { display: grid; gap: 12px; }
+  .share-field { display: flex; flex-direction: column; gap: 5px; }
+  .share-field label { color: var(--muted); font-size: .8rem; font-weight: 650; }
+  .share-field input[type="text"],
+  .share-field textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #c7c9cf;
+    border-radius: 9px;
+    background: var(--card);
+    color: var(--ink);
+    font: inherit;
+  }
+  .share-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .share-attach-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .88rem;
+    cursor: pointer;
+  }
+  .share-attach-toggle input { accent-color: #F3A739; }
+  .report-attach-box {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    background: var(--surface);
+    font-size: .82rem;
+    color: var(--muted);
+  }
+</style>
+
 <header class="page-heading">
   <div>
     <div class="date-line">{{ g.team.city }} · {{ demo_now.strftime('%a %d %b %Y, %H:%M %Z') }}</div>
     <h1>Handoff and report</h1>
-    <p class="intro">Review the last 24 hours and your workday before handing over.</p>
+    <p class="intro">Visual summary of your workday pace, off-duty protection, and the last 24 hours of cross-office engineering handoffs.</p>
   </div>
 </header>
+
+{% if handoff_notice %}
+<div class="handoff-notice {% if handoff_notice.error %}is-error{% endif %}" role="status">{{ handoff_notice.text }}</div>
+{% endif %}
 
 <nav class="mode-controls" aria-label="Report sections">
   <a class="mode-option" href="#daily-report">Daily report</a>
@@ -22,54 +436,223 @@
       <div class="eyebrow">{{ report_date.strftime('%A, %d %B %Y') }} · {{ g.first_name }}</div>
       <h2 id="report-heading">{{ 'Your final daily report' if final_report else 'Your daily report · Preview' }}</h2>
     </div>
+    {% if holiday_name %}
+    <span class="status-pill">Public holiday · {{ holiday_name }}</span>
+    {% elif off_reason %}
+    <span class="status-pill">{{ off_reason }}</span>
+    {% else %}
+    <span class="status-pill">{{ completed|length }} task{{ '' if completed|length == 1 else 's' }} completed</span>
+    {% endif %}
   </div>
+
+  <!-- Key KPI Cards -->
   <div class="feature-metrics">
     <div>
       <div class="eyebrow">Overtime recorded</div>
       {% if overtime is not none %}
       <strong>{{ overtime }} min</strong>
-      <p class="meta-line">Total recorded at clock-out on this day.</p>
+      <div class="overtime-meter" aria-hidden="true">
+        <div class="overtime-fill" style="width:{{ overtime_chart.fill_pct }}%"></div>
+      </div>
+      <p class="meta-line" style="margin-top:6px;">Total recorded at clock-out on this day.</p>
       {% else %}
       <strong>Not recorded</strong>
-      <p class="meta-line">Clock out to record this shift.</p>
+      <div class="overtime-meter" aria-hidden="true">
+        <div class="overtime-fill" style="width:0%"></div>
+      </div>
+      <p class="meta-line" style="margin-top:6px;">Clock out to record this shift.</p>
       {% endif %}
     </div>
     <div>
       <div class="eyebrow">Routine messages held</div>
       <strong>{{ held_count }}</strong>
-      <p class="meta-line">Sent to you while off duty, since the demo reset.</p>
+      <p class="meta-line">Sent to you while off duty, held until shift start.</p>
     </div>
     <div>
       <div class="eyebrow">Urgent messages delivered</div>
       <strong>{{ urgent_count }}</strong>
-      <p class="meta-line">Sent to you while off duty, since the demo reset.</p>
+      <p class="meta-line">Break-glass alerts delivered while off duty.</p>
     </div>
-  </div>
-  <h3>Completed work</h3>
-  {% if completed %}
-  <ul>
-    {% for task in completed %}<li>{{ task.fact }}</li>{% endfor %}
-  </ul>
-  {% else %}
-  <p>No completed work for this date.</p>
-  {% endif %}
-  <div class="feature-metrics">
     <div>
       <div class="eyebrow">Busiest completion hour</div>
-      {% if best_hour %}<strong>{{ best_hour | join(', ') }}</strong>
-      <p class="meta-line">The local hour with the most completed tasks.</p>
-      {% else %}<strong>Not available</strong>{% endif %}
-    </div>
-    <div>
-      <div class="eyebrow">Task completion comparison</div>
-      {% if comparison %}
-      <strong>{{ comparison.count }} task{{ '' if comparison.count == 1 else 's' }}</strong>
-      <p class="meta-line">Previous three workdays averaged {{ comparison.average }} tasks per day{% if comparison.percent is not none %} · {{ '%+d' | format(comparison.percent) }}%{% endif %}.</p>
-      {% else %}<strong>Not available</strong>{% endif %}
+      {% if best_hour %}
+      <strong>{{ best_hour | join(', ') }}</strong>
+      <p class="meta-line">Peak local focus window today.</p>
+      {% else %}
+      <strong>Not available</strong>
+      <p class="meta-line">No completed tasks logged yet.</p>
+      {% endif %}
     </div>
   </div>
-  <p class="meta-line">Message totals cover the current work session. Overtime is recorded when you clock out.</p>
 
+  <!-- Visual Diagrams Grid -->
+  <div class="report-charts-grid">
+    <!-- Diagram 1: 4-day output pace SVG bar chart -->
+    <div class="chart-card">
+      <div class="chart-card-head">
+        <div>
+          <div class="eyebrow">4-day output diagram</div>
+          <h3>Daily pace vs. 3-day baseline</h3>
+        </div>
+        {% if comparison and comparison.percent is not none %}
+        <span class="delta-pill">{{ '%+d' | format(comparison.percent) }}%</span>
+        {% endif %}
+      </div>
+
+      <svg class="pace-svg" viewBox="0 0 340 162" role="img" aria-label="4-day task completion bar chart compared against the 3-day average of {{ pace_chart.average }} tasks per day.">
+        <!-- Subtle grid lines -->
+        <line x1="20" y1="22" x2="324" y2="22" stroke="#eceef1" stroke-width="1"/>
+        <line x1="20" y1="78" x2="324" y2="78" stroke="#eceef1" stroke-width="1"/>
+        <line x1="20" y1="{{ pace_chart.plot_bottom }}" x2="324" y2="{{ pace_chart.plot_bottom }}" stroke="#d2d5dc" stroke-width="1.2"/>
+
+        <!-- 3-day average dashed line -->
+        <line x1="20" y1="{{ pace_chart.avg_y }}" x2="324" y2="{{ pace_chart.avg_y }}" stroke="#d4961a" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text x="322" y="{{ pace_chart.avg_y - 5 }}" text-anchor="end" font-size="10" font-weight="600" fill="#8a5b00">Avg {{ pace_chart.average }}</text>
+
+        {% for bar in pace_chart.bars %}
+          <rect
+            x="{{ bar.x }}"
+            y="{{ bar.y }}"
+            width="44"
+            height="{{ bar.height }}"
+            rx="7"
+            fill="{{ '#261b14' if bar.is_today else '#ddd3c9' }}"
+          />
+          <text
+            x="{{ bar.center_x }}"
+            y="{{ bar.y - 6 }}"
+            text-anchor="middle"
+            font-size="12"
+            font-weight="700"
+            fill="{{ '#261b14' if bar.is_today else '#66584f' }}"
+          >{{ bar.count }}</text>
+          <text
+            x="{{ bar.center_x }}"
+            y="153"
+            text-anchor="middle"
+            font-size="11"
+            font-weight="{{ '700' if bar.is_today else '500' }}"
+            fill="{{ '#261b14' if bar.is_today else '#66584f' }}"
+          >{{ bar.label }}</text>
+        {% endfor %}
+      </svg>
+
+      {% if comparison %}
+      <p class="meta-line" style="font-size:.84rem;">
+        <strong>{{ comparison.count }} task{{ '' if comparison.count == 1 else 's' }}</strong> today · Previous three workdays averaged {{ comparison.average }} tasks per day{% if comparison.percent is not none %} · {{ '%+d' | format(comparison.percent) }}%{% endif %}.
+      </p>
+      {% else %}
+      <p class="meta-line" style="font-size:.84rem;">Previous three workdays averaged {{ pace_chart.average }} tasks per day.</p>
+      {% endif %}
+    </div>
+
+    <!-- Diagram 2: Hourly activity distribution -->
+    <div class="chart-card">
+      <div class="chart-card-head">
+        <div>
+          <div class="eyebrow">Workday rhythm ({{ g.team.city }})</div>
+          <h3>Completions by local hour</h3>
+        </div>
+        {% if best_hour %}
+        <span class="delta-pill">Peak {{ best_hour | join(', ') }}</span>
+        {% endif %}
+      </div>
+
+      <div class="hourly-bars" role="img" aria-label="Hourly task completions across the local workday.">
+        {% for col in hourly_chart %}
+        <div class="hourly-col {% if col.is_peak %}is-peak{% endif %}" title="{{ col.hour_label }}: {{ col.count }} task(s)">
+          <span class="hourly-val">{{ col.count if col.count > 0 else '' }}</span>
+          <div class="hourly-track">
+            <div class="hourly-fill" style="height:{{ col.height_pct }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="hourly-axis" aria-hidden="true">
+        {% for col in hourly_chart %}
+        <span class="{% if col.is_peak %}is-peak{% endif %}">{{ col.short_label }}</span>
+        {% endfor %}
+      </div>
+      <p class="meta-line" style="font-size:.84rem;">Highlights the local shift hour with the highest completed engineering output.</p>
+    </div>
+
+    <!-- Diagram 3: Off-duty quiet-time protection SVG donut -->
+    <div class="chart-card">
+      <div class="chart-card-head">
+        <div>
+          <div class="eyebrow">Digital wellbeing</div>
+          <h3>Off-duty quiet protection</h3>
+        </div>
+        <span class="delta-pill">{{ quiet_chart.protected_pct }}% protected</span>
+      </div>
+
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 116 116" role="img" aria-label="Off-duty message protection donut chart: {{ quiet_chart.held }} held, {{ quiet_chart.urgent }} urgent.">
+          <circle cx="58" cy="58" r="44" fill="none" stroke="#eceef1" stroke-width="14"/>
+          <circle
+            cx="58" cy="58" r="44"
+            fill="none"
+            stroke="#261b14"
+            stroke-width="14"
+            stroke-dasharray="{{ quiet_chart.held_dash }} {{ quiet_chart.circumference }}"
+            transform="rotate(-90 58 58)"
+          />
+          {% if quiet_chart.urgent > 0 %}
+          <circle
+            cx="58" cy="58" r="44"
+            fill="none"
+            stroke="#d4961a"
+            stroke-width="14"
+            stroke-dasharray="{{ quiet_chart.urgent_dash }} {{ quiet_chart.circumference }}"
+            stroke-dashoffset="{{ quiet_chart.urgent_offset }}"
+            transform="rotate(-90 58 58)"
+          />
+          {% endif %}
+          <text x="58" y="55" text-anchor="middle" font-size="20" font-weight="750" fill="#261b14">{{ quiet_chart.protected_pct }}%</text>
+          <text x="58" y="71" text-anchor="middle" font-size="10" font-weight="600" fill="#66584f">QUIET</text>
+        </svg>
+
+        <div class="donut-legend">
+          <div class="donut-legend-row">
+            <span><i class="swatch is-held"></i>Held until shift</span>
+            <strong>{{ quiet_chart.held }}</strong>
+          </div>
+          <div class="donut-legend-row">
+            <span><i class="swatch is-urgent"></i>Urgent break-glass</span>
+            <strong>{{ quiet_chart.urgent }}</strong>
+          </div>
+          <p class="meta-line" style="font-size:.8rem;">
+            {% if quiet_chart.total == 0 %}
+              Zero off-duty interruptions recorded today.
+            {% else %}
+              {{ quiet_chart.held }} of {{ quiet_chart.total }} off-duty message{{ '' if quiet_chart.total == 1 else 's' }} stayed silent until shift start.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Completed Work Visual Checklist -->
+  <div style="margin-top:22px;">
+    <div class="eyebrow">Logged engineering output</div>
+    <h3 style="margin-top:3px;">Completed work</h3>
+    {% if completed_items %}
+    <ul class="completed-grid">
+      {% for task in completed_items %}
+      <li class="completed-item">
+        <span class="check-badge" aria-hidden="true">✓</span>
+        <div>
+          <div>{{ task.fact }}</div>
+          <span class="time-chip">{{ task.local_time }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="meta-line" style="margin-top:8px;">No completed work logged for this date.</p>
+    {% endif %}
+  </div>
   <h3>Overtime history</h3>
   {% if streak >= warning_threshold %}
   <p class="overtime-warning" role="status"><strong>Overtime warning</strong> · {{ streak }} consecutive calendar days with overtime. Consider stopping work and discussing the workload.</p>
@@ -104,31 +687,225 @@
 
 {% include 'handoff/factory.html' %}
 
+
+
+<!-- Send Handoff & Share Daily Report to Other Countries -->
+<section class="feature-preview" aria-labelledby="share-handoff-heading">
+  <div class="section-heading">
+    <div>
+      <div class="eyebrow">Cross-office handoff · Choose recipients</div>
+      <h2 id="share-handoff-heading">Send handoff &amp; share your report</h2>
+    </div>
+    <span class="tag" id="handoff-recipient-count">0 selected</span>
+  </div>
+  <p class="meta-line" style="margin-bottom:14px;">Pick colleagues in other countries or offices to send your shift handoff and daily report to. On-shift colleagues receive it right away; off-duty or holiday offices receive it automatically when their next shift starts.</p>
+
+  <form method="post" action="{{ url_for('handoff.send_handoff', scenario=scenario) }}" id="share-handoff-form">
+    <div class="share-toolbar">
+      <input
+        id="handoff-recipient-search"
+        class="share-search"
+        type="search"
+        placeholder="Search colleagues by name, city, or country (e.g. Berlin, US, Toronto)…"
+        autocomplete="off"
+        aria-label="Search colleagues"
+      >
+      <div class="share-quick-btns">
+        <button type="button" class="btn-ghost" id="btn-select-other-countries">Select other countries</button>
+        <button type="button" class="btn-ghost" id="btn-select-on-shift">Select on-shift</button>
+        <button type="button" class="btn-ghost" id="btn-clear-recipients">Clear</button>
+      </div>
+    </div>
+
+    <div class="recipient-grid" id="handoff-recipient-list">
+      {% for person in recipients_directory %}
+      <label
+        class="recipient-card"
+        data-search="{{ (person.name ~ ' ' ~ person.city ~ ' ' ~ person.country ~ ' ' ~ person.role)|lower }}"
+        data-other-country="{{ '1' if person.is_other_country else '0' }}"
+        data-on-shift="{{ '0' if person.is_off else '1' }}"
+      >
+        <input type="checkbox" name="recipients" value="{{ person.key }}">
+        <div>
+          <div><strong>{{ person.name }}</strong> · {{ person.city }} <span class="meta-line">({{ person.country }})</span></div>
+          <div class="recipient-meta">{{ person.role }} · {{ person.clock }}</div>
+          <span class="recipient-status {% if person.is_off %}is-off{% endif %}">{{ person.status_label }}</span>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+
+    <div class="share-fields">
+      <div class="share-field">
+        <label for="handoff-fact">Observed fact / handoff summary</label>
+        <textarea
+          id="handoff-fact"
+          name="fact"
+          rows="2"
+          maxlength="400"
+          placeholder="e.g. Deployed payments-api v2.4 to staging; webhook retries and error rates are green."
+          required
+        ></textarea>
+      </div>
+      <div class="share-field">
+        <label for="handoff-next-action">Next action for incoming colleague(s)</label>
+        <input
+          id="handoff-next-action"
+          type="text"
+          name="next_action"
+          maxlength="300"
+          placeholder="e.g. Monitor p95 latency during Americas peak and promote to production."
+          required
+        >
+      </div>
+    </div>
+
+    <div class="share-foot">
+      <label class="share-attach-toggle">
+        <input type="checkbox" name="include_report" value="1" checked>
+        <span>Attach my daily report summary ({{ completed|length }} task{{ '' if completed|length == 1 else 's' }})</span>
+      </label>
+      <button type="submit">Send handoff &amp; report</button>
+    </div>
+  </form>
+</section>
+
+<!-- Engineering Handoff Visual Timeline -->
 <section class="feature-preview" id="team-updates" aria-labelledby="digest-heading">
   <div class="section-heading">
     <div>
-      <div class="eyebrow">Team updates · Last 24 hours · {{ g.team.city }} time</div>
-      <h2 id="digest-heading">Reports sent to {{ g.team.city }}</h2>
-      <p class="meta-line">Updates addressed to your company.</p>
+      <div class="eyebrow">Last 24 hours · {{ g.team.city }} time</div>
+      <h2 id="digest-heading">Engineering handoff</h2>
     </div>
+    {% if handoff_summary.total > 0 %}
+    <span class="tag">{{ handoff_summary.acknowledged }} / {{ handoff_summary.total }} acknowledged</span>
+    {% endif %}
   </div>
-  {% for item in digest %}
-  <article class="feature-metrics">
-    <div>
-      <div class="eyebrow">From {{ item.sender_city }} · {{ item.owner }} · {{ item.local_time.strftime('%d %b %H:%M %Z') }}</div>
-      <p>{{ item.fact }}</p>
-      <p><strong>Next action</strong> · {{ item.next_action }}</p>
-      {% if item.acknowledged_by %}
-      <p class="meta-line">Acknowledged by {{ item.acknowledged_by }}</p>
-      {% else %}
-      <form method="post" action="{{ url_for('handoff.acknowledge', update_id=item.id, scenario=scenario) }}">
-        <button type="submit">Acknowledge handoff</button>
-      </form>
-      {% endif %}
+
+  {% if digest %}
+  <div class="handoff-progress-box">
+    <div class="handoff-progress-head">
+      <strong>Handoff readiness · {{ handoff_summary.pct }}% acknowledged</strong>
+      <span class="meta-line">{{ handoff_summary.pending }} awaiting pickup</span>
     </div>
-  </article>
+    <div class="handoff-bar-track" role="progressbar" aria-valuenow="{{ handoff_summary.pct }}" aria-valuemin="0" aria-valuemax="100">
+      <div class="handoff-bar-fill" style="width:{{ handoff_summary.pct }}%"></div>
+    </div>
+    {% if handoff_summary.offices %}
+    <div class="office-chips" aria-label="Contributing offices">
+      {% for office in handoff_summary.offices %}
+      <span class="office-chip">{{ office }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="handoff-timeline">
+    {% for item in digest %}
+    <article class="handoff-card {% if item.acknowledged_by %}is-ack{% endif %}">
+      <span class="handoff-dot" aria-hidden="true"></span>
+      <div class="handoff-card-top">
+        <div class="handoff-author">
+          <span class="avatar-dot" aria-hidden="true">{{ item.owner[0] }}</span>
+          <div>
+            <strong>{{ item.owner }}</strong>{% if item.owner_city %} <span class="meta-line">· {{ item.owner_city }}</span>{% endif %}
+          </div>
+        </div>
+        <span class="time-chip">{{ item.local_time.strftime('%d %b %H:%M %Z') }}</span>
+      </div>
+      <p>{{ item.fact }}</p>
+      {% if item.report_summary %}
+      <div class="report-attach-box">
+        <strong>Attached report</strong> · {{ item.report_summary }}
+      </div>
+      {% endif %}
+      {% if item.recipient_labels %}
+      <div class="office-chips" style="margin-top:10px;" aria-label="Sent to">
+        <span class="meta-line" style="font-size:.76rem;align-self:center;">Sent to:</span>
+        {% for label in item.recipient_labels %}
+        <span class="office-chip">{{ label }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="handoff-action-box">
+        <strong>Next action</strong> · {{ item.next_action }}
+      </div>
+      <div class="handoff-card-foot">
+        {% if item.acknowledged_by %}
+        <span class="ack-badge">✓ Acknowledged by {{ item.acknowledged_by }}</span>
+        {% elif not item.outgoing %}
+        <span class="meta-line" style="font-size:.82rem;">Awaiting next-shift owner</span>
+        <form method="post" action="{{ url_for('handoff.acknowledge', update_id=item.id, scenario=scenario) }}">
+          <button type="submit">Acknowledge handoff</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
   {% else %}
-  <p>No reports sent to {{ g.team.city }} in the last 24 hours for this demo time.</p>
-  {% endfor %}
+  <p class="meta-line">No reports sent to {{ g.team.city }} in the last 24 hours.</p>
+  {% endif %}
 </section>
+
+<script>
+  (function () {
+    var list = document.getElementById("handoff-recipient-list");
+    if (!list) return;
+    var cards = Array.prototype.slice.call(list.querySelectorAll(".recipient-card"));
+    var search = document.getElementById("handoff-recipient-search");
+    var countTag = document.getElementById("handoff-recipient-count");
+    var btnOther = document.getElementById("btn-select-other-countries");
+    var btnOnShift = document.getElementById("btn-select-on-shift");
+    var btnClear = document.getElementById("btn-clear-recipients");
+
+    function updateCount() {
+      var checked = list.querySelectorAll('input[type="checkbox"]:checked').length;
+      if (countTag) countTag.textContent = checked + " selected";
+    }
+
+    if (search) {
+      search.addEventListener("input", function () {
+        var q = search.value.trim().toLowerCase();
+        cards.forEach(function (card) {
+          var hay = (card.getAttribute("data-search") || "").toLowerCase();
+          card.hidden = Boolean(q && hay.indexOf(q) === -1);
+        });
+      });
+    }
+
+    if (btnOther) {
+      btnOther.addEventListener("click", function () {
+        cards.forEach(function (card) {
+          var cb = card.querySelector('input[type="checkbox"]');
+          if (cb) cb.checked = card.getAttribute("data-other-country") === "1";
+        });
+        updateCount();
+      });
+    }
+
+    if (btnOnShift) {
+      btnOnShift.addEventListener("click", function () {
+        cards.forEach(function (card) {
+          var cb = card.querySelector('input[type="checkbox"]');
+          if (cb) cb.checked = card.getAttribute("data-on-shift") === "1";
+        });
+        updateCount();
+      });
+    }
+
+    if (btnClear) {
+      btnClear.addEventListener("click", function () {
+        cards.forEach(function (card) {
+          var cb = card.querySelector('input[type="checkbox"]');
+          if (cb) cb.checked = false;
+        });
+        updateCount();
+      });
+    }
+
+    list.addEventListener("change", updateCount);
+    updateCount();
+  })();
+</script>
 {% endblock %}
